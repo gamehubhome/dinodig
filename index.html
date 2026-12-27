@@ -1,0 +1,3234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dino Dig - 3D</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1a1612;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+    #three-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+    #phaser-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      pointer-events: auto;
+    }
+    #phaser-container canvas {
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* Left-side HD SVG Dinosaur Bones Dock */
+    #bone-dock {
+      position: fixed;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-58%);
+      z-index: 3;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 6px;
+      background: rgba(26, 22, 18, 0.68);
+      border: 1.5px solid rgba(255, 209, 102, 0.35);
+      border-radius: 14px;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    .bone-slot {
+      position: relative;
+      width: clamp(36px, 5.5vw, 46px);
+      height: clamp(36px, 5.5vw, 46px);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.25s ease, background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .bone-slot svg {
+      width: 78%;
+      height: 78%;
+      opacity: 0.45;
+      filter: grayscale(0.4) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+      transition: opacity 0.25s ease, filter 0.25s ease, transform 0.25s ease;
+    }
+
+    .bone-slot.found {
+      background: rgba(128, 237, 153, 0.18);
+      border-color: #80ed99;
+      box-shadow: 0 0 10px rgba(128, 237, 153, 0.35);
+    }
+
+    .bone-slot.found svg {
+      opacity: 1;
+      filter: grayscale(0) drop-shadow(0 0 4px rgba(255, 209, 102, 0.65));
+      transform: scale(1.06);
+    }
+
+    .bone-check {
+      position: absolute;
+      right: -3px;
+      bottom: -3px;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #80ed99;
+      color: #1a1612;
+      font-size: 10px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transform: scale(0.5);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.5);
+    }
+
+    .bone-slot.found .bone-check {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    @media (max-height: 480px) {
+      #bone-dock {
+        top: 46%;
+        gap: 4px;
+        padding: 4px;
+      }
+      .bone-slot {
+        width: 32px;
+        height: 32px;
+      }
+    }
+  </style>
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Phaser 3.60.0 CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+</head>
+<body>
+  <canvas id="three-canvas"></canvas>
+  <div id="phaser-container"></div>
+
+  <!-- Left-side HD SVG Dinosaur Bones Dock -->
+  <div id="bone-dock" aria-label="Dinosaur Bones to Find">
+    <!-- 0: T-Rex Skull -->
+    <div class="bone-slot" id="bone-slot-0" title="T-Rex Skull">
+      <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M10 26C10 17 18 11 30 11C42 11 54 16 56 24C57 28 53 31 46 31H34L30 35H16C12 35 10 31 10 26Z" fill="#FFF4D6" stroke="#C9A86A" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M16 39H46C50 39 53 42 51 46C48 51 38 52 26 51C18 50 14 46 16 39Z" fill="#F2E2B8" stroke="#C9A86A" stroke-width="2.5" stroke-linejoin="round"/>
+        <ellipse cx="24" cy="21" rx="4.5" ry="5" fill="#1A1612"/>
+        <ellipse cx="38" cy="21" rx="3" ry="3.5" fill="#1A1612"/>
+        <circle cx="49" cy="21" r="2" fill="#1A1612"/>
+        <path d="M26 35L28 40L30 35M33 35L35 40L37 35M40 31L42 37L44 31M47 31L49 36L51 31" stroke="#FFF9EB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="bone-check">✓</span>
+    </div>
+
+    <!-- 1: Triceratops Horn -->
+    <div class="bone-slot" id="bone-slot-1" title="Triceratops Horn">
+      <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 50C16 42 22 31 32 21C40 13 48 10 54 9C51 17 45 27 37 36C29 45 22 50 15 53C13 54 11 52 12 50Z" fill="#FFF4D6" stroke="#C9A86A" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M15 47C18 48 21 50 22 52M21 39C24 41 27 43 28 46M28 31C31 33 33 35 34 38" stroke="#D9BC82" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <span class="bone-check">✓</span>
+    </div>
+
+    <!-- 2: Stegosaurus Plate -->
+    <div class="bone-slot" id="bone-slot-2" title="Stegosaurus Plate">
+      <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M32 8L50 28L42 54H22L14 28L32 8Z" fill="#FFF4D6" stroke="#C9A86A" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M32 14V50M32 26L43 32M32 34L21 30M32 41L40 46" stroke="#D9BC82" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <span class="bone-check">✓</span>
+    </div>
+
+    <!-- 3: Velociraptor Claw -->
+    <div class="bone-slot" id="bone-slot-3" title="Velociraptor Claw">
+      <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M16 18C18 13 24 11 29 14C39 20 47 32 48 48C48 52 46 54 44 55C40 44 33 35 22 30C16 27 14 22 16 18Z" fill="#FFF4D6" stroke="#C9A86A" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M21 20C28 24 36 32 41 44" stroke="#D9BC82" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <span class="bone-check">✓</span>
+    </div>
+
+    <!-- 4: Brachiosaurus Femur -->
+    <div class="bone-slot" id="bone-slot-4" title="Brachiosaurus Femur">
+      <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M19 14C15 14 12 17 12 21C12 24 14 27 17 28L27 38L27 42C24 43 22 46 22 49C22 53 25 56 29 56C32 56 35 54 36 51C39 52 42 50 43 47C44 44 42 41 39 40L29 30L29 26C32 25 34 22 34 19C34 15 31 12 27 12C24 12 21 13 19 14Z" transform="rotate(15 32 32)" fill="#FFF4D6" stroke="#C9A86A" stroke-width="2.5" stroke-linejoin="round"/>
+      </svg>
+      <span class="bone-check">✓</span>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // DINO DIG - 3D Open World Archaeologist & Dinosaur Survival Game
+    // Three.js (3D Photorealistic-style PBR World) + Phaser 3 (HUD & Controls)
+    // =========================================================================
+
+    const LEVEL_CONFIGS = {
+      1: {
+        name: 'Level 1: Sunlit Valley',
+        fogColor: 0x4cc9f0,
+        fogDensity: 0.012,
+        skyTop: 0x0077ff,
+        skyBottom: 0x80e5ff,
+        dustColor: 0xfff3d1,
+        dustSize: 0.16,
+        dustOpacity: 0.55,
+        bones: [
+          { id: 0, name: 'T-Rex Skull', found: false, x: 28, z: -25 },
+          { id: 1, name: 'Triceratops Horn', found: false, x: -35, z: -18 },
+          { id: 2, name: 'Stegosaurus Plate', found: false, x: 40, z: 32 },
+          { id: 3, name: 'Velociraptor Claw', found: false, x: -24, z: 38 },
+          { id: 4, name: 'Brachiosaurus Femur', found: false, x: 5, z: -48 }
+        ]
+      },
+      2: {
+        name: 'Level 2: Misty Amber Swamp',
+        fogColor: 0x245e56,
+        fogDensity: 0.025,
+        skyTop: 0x163b36,
+        skyBottom: 0x3b7a6f,
+        dustColor: 0xa8e6cf,
+        dustSize: 0.18,
+        dustOpacity: 0.45,
+        bones: [
+          { id: 0, name: 'T-Rex Skull', found: false, x: 26, z: -28 },
+          { id: 1, name: 'Triceratops Horn', found: false, x: -32, z: -20 },
+          { id: 2, name: 'Stegosaurus Plate', found: false, x: 35, z: 28 },
+          { id: 3, name: 'Velociraptor Claw', found: false, x: -28, z: 34 },
+          { id: 4, name: 'Brachiosaurus Femur', found: false, x: 0, z: -45 }
+        ]
+      },
+      3: {
+        name: 'Level 3: Volcanic Obsidian Canyon',
+        fogColor: 0x5c1908,
+        fogDensity: 0.018,
+        skyTop: 0x1a0602,
+        skyBottom: 0x9c2b0e,
+        dustColor: 0xff6b2b,
+        dustSize: 0.24,
+        dustOpacity: 0.78,
+        bones: [
+          { id: 0, name: 'T-Rex Skull', found: false, x: 22, z: -26 },
+          { id: 1, name: 'Triceratops Horn', found: false, x: -26, z: -22 },
+          { id: 2, name: 'Stegosaurus Plate', found: false, x: 30, z: 26 },
+          { id: 3, name: 'Velociraptor Claw', found: false, x: -22, z: 30 },
+          { id: 4, name: 'Brachiosaurus Femur', found: false, x: 0, z: -44 }
+        ]
+      },
+      4: {
+        name: 'Level 4: Frozen Glacier Mountains & Basin',
+        fogColor: 0x90e0ef,
+        fogDensity: 0.016,
+        skyTop: 0x1d3557,
+        skyBottom: 0xb8e0f5,
+        dustColor: 0xffffff,
+        dustSize: 0.22,
+        dustOpacity: 0.85,
+        bones: [
+          { id: 0, name: 'Mammoth Tusk', found: false, x: 26, z: -24 },
+          { id: 1, name: 'Smilodon Fang', found: false, x: -32, z: -20 },
+          { id: 2, name: 'Yutyrannus Crest', found: false, x: 34, z: 30 },
+          { id: 3, name: 'Glacier Ribcage', found: false, x: -25, z: 35 },
+          { id: 4, name: 'Permafrost Femur', found: false, x: 2, z: -48 }
+        ]
+      },
+      5: {
+        name: 'Level 5: Midnight Jungle',
+        fogColor: 0x02050d,
+        fogDensity: 0.03,
+        skyTop: 0x000002,
+        skyBottom: 0x030814,
+        dustColor: 0x4cc9f0,
+        dustSize: 0.15,
+        dustOpacity: 0.4,
+        bones: [
+          { id: 0, name: 'Raptor Alpha Skull', found: false, x: 24, z: -24 },
+          { id: 1, name: 'Red Canyon Horn', found: false, x: -28, z: -20 },
+          { id: 2, name: 'Shadow Crest', found: false, x: 30, z: 26 },
+          { id: 3, name: 'Midnight Claw', found: false, x: -24, z: 32 },
+          { id: 4, name: 'Moonlit Femur', found: false, x: 0, z: -42 }
+        ]
+      },
+      6: {
+        name: 'Level 6: The Apex Nest',
+        fogColor: 0x241610,
+        fogDensity: 0.015,
+        skyTop: 0x0d0604,
+        skyBottom: 0x4a2518,
+        dustColor: 0xffd166,
+        dustSize: 0.2,
+        dustOpacity: 0.65,
+        bones: [
+          { id: 0, name: 'Golden Apex Skull', found: false, x: 18, z: -18 },
+          { id: 1, name: 'Golden Apex Spine', found: false, x: -20, z: -14 },
+          { id: 2, name: 'Golden Apex Claw', found: false, x: 4, z: 22 }
+        ]
+      }
+    };
+
+    const GAME_STATE = {
+      currentLevel: 1,
+      unlockedLevel: 1,
+      isPlaying: false,
+      isGameOver: false,
+      isVictory: false,
+      isHiding: false,
+      isDigging: false,
+      flashlightOn: true,
+      digProgress: 0,
+      health: 100,
+      warmth: 100,
+      isWarming: false,
+      isFreezing: false,
+      onIce: false,
+      lives: 3,
+      maxLives: 3,
+      alertLevel: 0, // 0 = Safe, 1 = Suspicious, 2 = Spotted!
+      inWater: false,
+      makingSplashNoise: false,
+      tremorActive: false,
+      tremorWarning: false,
+      tremorTimer: 0,
+      activeDecoy: null,
+      decoyCooldown: 0,
+      moveX: 0,
+      moveY: 0,
+      camYaw: 0,
+      camPitch: 0.35,
+      currentZone: 'Base Camp',
+      bones: JSON.parse(JSON.stringify(LEVEL_CONFIGS[1].bones)),
+      nearestBone: null,
+      settings: {
+        autoSave: true,
+        sensitivity: 1.0,
+        soundEnabled: true
+      }
+    };
+
+    const SoundFX = {
+      ctx: null,
+      init() {
+        try {
+          if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
+            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        } catch (e) {}
+      },
+      play(type, volume = 1.0) {
+        if (!GAME_STATE.settings.soundEnabled) return;
+        this.init();
+        if (!this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          if (type === 'click') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(520, now);
+            gain.gain.setValueAtTime(0.08, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+            osc.start(now);
+            osc.stop(now + 0.08);
+          } else if (type === 'step') {
+            osc.type = 'triangle';
+            const baseFreq = GAME_STATE.inWater ? 180 : 110;
+            osc.frequency.setValueAtTime(baseFreq + Math.random() * 25, now);
+            osc.frequency.exponentialRampToValueAtTime(45, now + 0.07);
+            gain.gain.setValueAtTime(Math.max(0.002, 0.08 * volume), now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+            osc.start(now);
+            osc.stop(now + 0.075);
+          } else if (type === 'dinoStep') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(75, now);
+            osc.frequency.exponentialRampToValueAtTime(28, now + 0.22);
+            gain.gain.setValueAtTime(Math.max(0.002, 0.45 * volume), now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+            osc.start(now);
+            osc.stop(now + 0.24);
+          } else if (type === 'dig') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(175 + Math.random() * 40, now);
+            osc.frequency.exponentialRampToValueAtTime(55, now + 0.12);
+            gain.gain.setValueAtTime(Math.max(0.002, 0.16 * volume), now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+            osc.start(now);
+            osc.stop(now + 0.12);
+          } else if (type === 'found') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(440, now);
+            osc.frequency.setValueAtTime(660, now + 0.1);
+            osc.frequency.setValueAtTime(880, now + 0.2);
+            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+            osc.start(now);
+            osc.stop(now + 0.4);
+          } else if (type === 'tremor') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(55, now);
+            osc.frequency.linearRampToValueAtTime(35, now + 0.4);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+            osc.start(now);
+            osc.stop(now + 0.45);
+          } else if (type === 'decoy') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(720, now);
+            osc.frequency.exponentialRampToValueAtTime(320, now + 0.18);
+            gain.gain.setValueAtTime(0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+            osc.start(now);
+            osc.stop(now + 0.2);
+          }
+        } catch (e) {}
+      }
+    };
+
+    function saveGameState() {
+      if (!GAME_STATE.settings.autoSave) return;
+      try {
+        const data = {
+          settings: GAME_STATE.settings,
+          currentLevel: GAME_STATE.currentLevel,
+          unlockedLevel: GAME_STATE.unlockedLevel,
+          health: GAME_STATE.health,
+          warmth: GAME_STATE.warmth,
+          lives: GAME_STATE.lives,
+          bonesFound: GAME_STATE.bones.map((b) => b.found),
+          playerPos: worldEngine && worldEngine.player
+            ? { x: worldEngine.player.group.position.x, z: worldEngine.player.group.position.z }
+            : { x: 0, z: 0 }
+        };
+        localStorage.setItem('dino_dig_save', JSON.stringify(data));
+      } catch (e) {}
+    }
+
+    function loadGameState() {
+      try {
+        const raw = localStorage.getItem('dino_dig_save');
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (data.settings) Object.assign(GAME_STATE.settings, data.settings);
+        if (typeof data.unlockedLevel === 'number') {
+          GAME_STATE.unlockedLevel = Math.max(1, Math.min(6, data.unlockedLevel));
+        }
+        if (typeof data.currentLevel === 'number' && LEVEL_CONFIGS[data.currentLevel]) {
+          const targetLvl = Math.min(data.currentLevel, GAME_STATE.unlockedLevel);
+          if (targetLvl !== GAME_STATE.currentLevel && worldEngine) {
+            worldEngine.loadLevel(targetLvl);
+          }
+        }
+        if (typeof data.health === 'number') GAME_STATE.health = data.health;
+        if (typeof data.warmth === 'number') GAME_STATE.warmth = data.warmth;
+        if (typeof data.lives === 'number') GAME_STATE.lives = Math.max(1, Math.min(GAME_STATE.maxLives, data.lives));
+        if (Array.isArray(data.bonesFound)) {
+          GAME_STATE.bones.forEach((b, i) => {
+            if (typeof data.bonesFound[i] === 'boolean') b.found = data.bonesFound[i];
+          });
+        }
+        if (data.playerPos && worldEngine && worldEngine.player) {
+          worldEngine.player.group.position.x = data.playerPos.x;
+          worldEngine.player.group.position.z = data.playerPos.z;
+        }
+        if (worldEngine && worldEngine.digManager) {
+          worldEngine.digManager.sites.forEach((s) => {
+            s.mesh.visible = !s.boneData.found;
+          });
+        }
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // MODULAR 3D FRAMEWORK (Three.js)
+    // =========================================================================
+    class AssetManager {
+      constructor() {
+        this.geo = {
+          box: this.createRoundedBoxGeometry(0.16, 3),
+          cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 18),
+          sphere: new THREE.SphereGeometry(0.5, 18, 14),
+          cone: new THREE.ConeGeometry(0.5, 1, 16)
+        };
+        const noiseTex = this.createNoiseTexture(512, '#8c5828', '#5c3614', 1);
+        const rockTex = this.createNoiseTexture(512, '#7d8597', '#4a5263', 1);
+        const redRockTex = this.createNoiseTexture(512, '#8c2f23', '#4f160f', 1);
+        const basaltTex = this.createNoiseTexture(512, '#2d2d34', '#16161a', 1);
+        const bushTex = this.createNoiseTexture(256, '#1db954', '#0e7c33', 1);
+        const mossTex = this.createNoiseTexture(256, '#3d6b35', '#213d1c', 1);
+        const barkTex = this.createBarkTexture(512, '#6b3e1b', '#3a1f0b');
+        const grassTex = this.createGrassTexture(512, '#5cb338', '#347a1c', 22);
+        const tallGrassTex = this.createGrassTexture(256, '#38d959', '#1b8532', 1);
+        const reedTex = this.createGrassTexture(256, '#4c8c4a', '#264f24', 1);
+
+        // UHD Level 4 Snow & Glacial Ice Textures
+        const snowTex = this.createSnowTexture(512, '#f0f7ff', '#cde4f7', 18);
+        const iceTex = this.createIceTexture(512, '#a8e6ff', '#5bc0eb');
+
+        // Animated flowing lava texture for Level 3
+        const lavaTex = this.createLavaTexture(256);
+
+        // High-detail procedural textures for realistic character & dinosaurs
+        const jacketTex = this.createFabricTexture(512, '#c87324', '#8f4d12');
+        const trouserTex = this.createFabricTexture(512, '#633718', '#3e210d');
+        const leatherTex = this.createLeatherTexture(256, '#2b1d14');
+        const skinTex = this.createSkinTexture(256, '#f4b082');
+
+        this.mat = {
+          brownTrousers: new THREE.MeshStandardMaterial({ color: 0xffffff, map: trouserTex, bumpMap: trouserTex, bumpScale: 0.04, roughness: 0.82 }),
+          jacket: new THREE.MeshStandardMaterial({ color: 0xffffff, map: jacketTex, bumpMap: jacketTex, bumpScale: 0.045, roughness: 0.72 }),
+          leather: new THREE.MeshStandardMaterial({ color: 0xffffff, map: leatherTex, bumpMap: leatherTex, bumpScale: 0.06, roughness: 0.55 }),
+          skin: new THREE.MeshStandardMaterial({ color: 0xffffff, map: skinTex, bumpMap: skinTex, bumpScale: 0.015, roughness: 0.58 }),
+          blackHat: new THREE.MeshStandardMaterial({ color: 0x1e1b18, map: leatherTex, bumpMap: leatherTex, bumpScale: 0.04, roughness: 0.52 }),
+          wood: new THREE.MeshStandardMaterial({ color: 0x8c4a1c, roughness: 0.8, map: noiseTex, bumpMap: noiseTex, bumpScale: 0.05 }),
+          bark: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, map: barkTex, bumpMap: barkTex, bumpScale: 0.14 }),
+          mossyLog: new THREE.MeshStandardMaterial({ color: 0x4d7344, roughness: 0.92, map: mossTex, bumpMap: barkTex, bumpScale: 0.14 }),
+          metal: new THREE.MeshStandardMaterial({ color: 0xdbe9f4, roughness: 0.15, metalness: 0.92 }),
+          rock: new THREE.MeshStandardMaterial({ color: 0x7d8597, roughness: 0.85, map: rockTex, bumpMap: rockTex, bumpScale: 0.12 }),
+          redRock: new THREE.MeshStandardMaterial({ color: 0x9e3628, roughness: 0.88, map: redRockTex, bumpMap: redRockTex, bumpScale: 0.16 }),
+          basalt: new THREE.MeshStandardMaterial({ color: 0x3a3a44, roughness: 0.9, map: basaltTex, bumpMap: basaltTex, bumpScale: 0.16 }),
+          bush: new THREE.MeshStandardMaterial({ color: 0x1db954, roughness: 0.72, map: bushTex, bumpMap: bushTex, bumpScale: 0.06 }),
+          tallGrass: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, map: tallGrassTex, bumpMap: tallGrassTex, bumpScale: 0.06 }),
+          reed: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, map: reedTex, bumpMap: reedTex, bumpScale: 0.05 }),
+          water: new THREE.MeshStandardMaterial({ color: 0x2d7a70, roughness: 0.18, metalness: 0.25, transparent: true, opacity: 0.72 }),
+          lava: new THREE.MeshStandardMaterial({ color: 0xff7700, map: lavaTex, emissive: 0xff4500, emissiveMap: lavaTex, emissiveIntensity: 1.6, roughness: 0.25 }),
+          snowTerrain: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.04, map: snowTex, bumpMap: snowTex, bumpScale: 0.18 }),
+          glacialIce: new THREE.MeshStandardMaterial({ color: 0xa8e6ff, map: iceTex, bumpMap: iceTex, bumpScale: 0.04, roughness: 0.08, metalness: 0.28, transparent: true, opacity: 0.84 }),
+          icePatch: new THREE.MeshStandardMaterial({ color: 0xc2f0ff, map: iceTex, roughness: 0.05, metalness: 0.35, transparent: true, opacity: 0.88 }),
+          bone: new THREE.MeshStandardMaterial({ color: 0xfff8e7, roughness: 0.35 }),
+          goldBone: new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xff9f1c, emissiveIntensity: 0.55, roughness: 0.2, metalness: 0.85 }),
+          mound: new THREE.MeshStandardMaterial({ color: 0xa6632b, roughness: 0.9, map: noiseTex, bumpMap: noiseTex, bumpScale: 0.1 }),
+          terrain: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.02, map: grassTex, bumpMap: grassTex, bumpScale: 0.14 }),
+          ashTerrain: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0.04, map: basaltTex, bumpMap: basaltTex, bumpScale: 0.35 }),
+          clueGlow: new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 0.9, roughness: 0.3 })
+        };
+      }
+
+      createSnowTexture(size, baseHex, shadowHex, repeat = 1) {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(0, 0, size, size);
+
+        for (let i = 0; i < size * 18; i++) {
+          const x = Math.random() * size;
+          const y = Math.random() * size;
+          const r = 1 + Math.random() * 3.5;
+          ctx.globalAlpha = 0.18 + Math.random() * 0.35;
+          ctx.fillStyle = Math.random() > 0.35 ? shadowHex : '#ffffff';
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(repeat, repeat);
+        return tex;
+      }
+
+      createIceTexture(size, baseHex, veinHex) {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(0, 0, size, size);
+
+        ctx.strokeStyle = veinHex;
+        for (let i = 0; i < 75; i++) {
+          ctx.globalAlpha = 0.22 + Math.random() * 0.28;
+          ctx.lineWidth = 1 + Math.random() * 2.5;
+          const x = Math.random() * size;
+          const y = Math.random() * size;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + (Math.random() - 0.5) * 90, y + (Math.random() - 0.5) * 90);
+          ctx.stroke();
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      createLavaTexture(size) {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ff4800';
+        ctx.fillRect(0, 0, size, size);
+
+        for (let i = 0; i < 90; i++) {
+          const x = Math.random() * size;
+          const y = Math.random() * size;
+          const w = 6 + Math.random() * 14;
+          const h = 24 + Math.random() * 48;
+          ctx.globalAlpha = 0.45 + Math.random() * 0.45;
+          ctx.fillStyle = Math.random() > 0.4 ? '#ffaa00' : '#ff2200';
+          ctx.beginPath();
+          ctx.ellipse(x, y, w * 0.5, h * 0.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(2, 4);
+        return tex;
+      }
+
+      createRoundedBoxGeometry(radius = 0.16, smoothness = 3) {
+        const shape = new THREE.Shape();
+        const eps = 0.00001;
+        const r = radius - eps;
+        const w = 1 - 2 * radius;
+        const h = 1 - 2 * radius;
+        shape.absarc(-w / 2, -h / 2, r, Math.PI, Math.PI * 1.5, false);
+        shape.absarc(w / 2, -h / 2, r, Math.PI * 1.5, Math.PI * 2, false);
+        shape.absarc(w / 2, h / 2, r, 0, Math.PI * 0.5, false);
+        shape.absarc(-w / 2, h / 2, r, Math.PI * 0.5, Math.PI, false);
+        const geo = new THREE.ExtrudeGeometry(shape, {
+          depth: 1 - 2 * radius,
+          bevelEnabled: true,
+          bevelSegments: smoothness,
+          steps: 1,
+          bevelSize: r,
+          bevelThickness: radius,
+          curveSegments: smoothness
+        });
+        geo.center();
+        return geo;
+      }
+
+      createNoiseTexture(size, c1, c2, repeat = 1) {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = c1;
+        ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = c2;
+        for (let i = 0; i < size * 16; i++) {
+          ctx.globalAlpha = Math.random() * 0.35;
+          ctx.fillRect(Math.random() * size, Math.random() * size, 2 + Math.random() * 4, 2 + Math.random() * 4);
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(repeat, repeat);
+        return tex;
+      }
+
+      createBarkTexture(size, baseHex, grooveHex) {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(0, 0, size, size);
+
+        for (let i = 0; i < size * 2; i++) {
+          const x = Math.random() * size;
+          const y = Math.random() * size;
+          const w = 2 + Math.random() * 6;
+          const h = 24 + Math.random() * 64;
+          ctx.globalAlpha = 0.25 + Math.random() * 0.4;
+          ctx.fillStyle = Math.random() > 0.35 ? grooveHex : '#8a552b';
+          ctx.fillRect(x, y, w, h);
+        }
+
+        ctx.strokeStyle = grooveHex;
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i < 120; i++) {
+          ctx.globalAlpha = 0.22;
+          const x = Math.random() * size;
+          const y = Math.random() * size;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + 8 + Math.random() * 14, y + (Math.random() - 0.5) * 4);
+          ctx.stroke();
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(2, 3);
+        return tex;
+      }
+
+      createGrassTexture(size, baseHex, bladeHex, repeat = 1) {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(0, 0, size, size);
+
+        for (let i = 0; i < size * 14; i++) {
+          const x = Math.random() * size;
+          const y = Math.random() * size;
+          const len = 5 + Math.random() * 10;
+          const tilt = (Math.random() - 0.5) * 5;
+          ctx.globalAlpha = 0.25 + Math.random() * 0.45;
+          ctx.strokeStyle = Math.random() > 0.3 ? bladeHex : '#7be058';
+          ctx.lineWidth = 1 + Math.random() * 1.4;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + tilt, y - len);
+          ctx.stroke();
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(repeat, repeat);
+        return tex;
+      }
+
+      createFabricTexture(size, baseHex, weaveHex) {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(0, 0, size, size);
+
+        ctx.strokeStyle = weaveHex;
+        ctx.lineWidth = 1;
+        ctx.globalAlpha = 0.22;
+        for (let i = 0; i < size; i += 4) {
+          ctx.beginPath();
+          ctx.moveTo(i, 0);
+          ctx.lineTo(i, size);
+          ctx.moveTo(0, i);
+          ctx.lineTo(size, i);
+          ctx.stroke();
+        }
+        for (let i = 0; i < size * 6; i++) {
+          ctx.globalAlpha = Math.random() * 0.14;
+          ctx.fillStyle = Math.random() > 0.5 ? '#000000' : '#ffffff';
+          ctx.fillRect(Math.random() * size, Math.random() * size, 2 + Math.random() * 3, 2 + Math.random() * 3);
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      createLeatherTexture(size, baseHex) {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(0, 0, size, size);
+        for (let i = 0; i < size * 10; i++) {
+          ctx.beginPath();
+          ctx.arc(Math.random() * size, Math.random() * size, 1.5 + Math.random() * 3, 0, Math.PI * 2);
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.22)';
+          ctx.fill();
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      createSkinTexture(size, baseHex) {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(0, 0, size, size);
+        for (let i = 0; i < size * 8; i++) {
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(210,120,85,0.12)' : 'rgba(255,220,195,0.12)';
+          ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+        }
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      createDinoScaleTexture(size, c1, c2, pattern = 'mottled') {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = c1;
+        ctx.fillRect(0, 0, size, size);
+
+        ctx.fillStyle = c2;
+        if (pattern === 'striped') {
+          for (let y = 0; y < size; y += 28) {
+            ctx.globalAlpha = 0.45;
+            ctx.beginPath();
+            ctx.ellipse(size * 0.5, y, size * 0.6, 8 + Math.random() * 6, (Math.random() - 0.5) * 0.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (pattern === 'spotted') {
+          for (let i = 0; i < 65; i++) {
+            ctx.globalAlpha = 0.35 + Math.random() * 0.25;
+            ctx.beginPath();
+            ctx.arc(Math.random() * size, Math.random() * size, 6 + Math.random() * 14, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          for (let i = 0; i < 90; i++) {
+            ctx.globalAlpha = 0.2 + Math.random() * 0.25;
+            ctx.beginPath();
+            ctx.ellipse(Math.random() * size, Math.random() * size, 10 + Math.random() * 20, 6 + Math.random() * 12, Math.random() * Math.PI, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        const step = 12;
+        for (let y = 0; y < size; y += step) {
+          const offset = (Math.floor(y / step) % 2) * (step * 0.5);
+          for (let x = 0; x < size; x += step) {
+            ctx.globalAlpha = 0.28;
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(x + offset, y, step * 0.46, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.globalAlpha = 0.14;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(x + offset - 1.5, y - 1.5, step * 0.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(2, 2);
+        return tex;
+      }
+    }
+
+    class ZoneManager {
+      constructor(scene, levelGroup, assets, levelNum) {
+        this.scene = scene;
+        this.levelGroup = levelGroup;
+        this.assets = assets;
+        this.levelNum = levelNum;
+        this.bushes = [];
+        this.boulders = [];
+        this.waterPools = [];
+        this.lavaPools = [];
+        this.lavaRivers = [];
+        this.volcanoPlumes = [];
+        this.dragonflies = [];
+        this.icePatches = [];
+        this.iceCaves = [];
+        this.campfires = [];
+        this.zones = [
+          { name: 'Canyon Ridge', xMin: 0, xMax: 85, zMin: -85, zMax: 0, fogColor: 0x4cc9f0 },
+          { name: 'Fern Valley', xMin: -85, xMax: 0, zMin: -85, zMax: 0, fogColor: 0x43d9ad },
+          { name: 'Boulder Flats', xMin: 0, xMax: 85, zMin: 0, zMax: 85, fogColor: 0xf4a261 },
+          { name: 'Sunken Basin', xMin: -85, xMax: 0, zMin: 0, zMax: 85, fogColor: 0x5e60ce }
+        ];
+        this.buildProps();
+      }
+
+      getTerrainHeight(x, z) {
+        if (this.levelNum === 2) {
+          return Math.sin(x * 0.04) * Math.cos(z * 0.04) * 0.65 + Math.sin(x * 0.1 + z * 0.1) * 0.18;
+        }
+        if (this.levelNum === 3) {
+          return Math.sin(x * 0.07) * Math.cos(z * 0.07) * 0.9 + Math.sin(x * 0.15 + z * 0.1) * 0.35;
+        }
+        if (this.levelNum === 4) {
+          const dist = Math.hypot(x, z);
+          const ridge = Math.max(0, (dist - 36) * 0.22);
+          const undulation = Math.sin(x * 0.06) * Math.cos(z * 0.06) * 1.1 + Math.sin(x * 0.14 + z * 0.11) * 0.35;
+          return ridge + undulation;
+        }
+        if (this.levelNum === 5) {
+          const dist = Math.hypot(x, z);
+          const canyonWall = Math.max(0, (dist - 38) * 0.34);
+          const floor = Math.sin(x * 0.08) * Math.cos(z * 0.08) * 0.7 + Math.sin(x * 0.15 + z * 0.12) * 0.25;
+          return canyonWall + floor;
+        }
+        if (this.levelNum === 6) {
+          const dist = Math.hypot(x, z);
+          const craterRim = Math.max(0, (dist - 32) * 0.38);
+          const floor = Math.sin(x * 0.07) * Math.cos(z * 0.07) * 0.45;
+          return craterRim + floor;
+        }
+        return Math.sin(x * 0.05) * Math.cos(z * 0.05) * 1.4 + Math.sin(x * 0.12 + z * 0.08) * 0.4;
+      }
+
+      buildProps() {
+        const cratePositions = [[-2.5, 2.5], [2.8, 2.2]];
+        cratePositions.forEach(([cx, cz]) => {
+          const cy = this.getTerrainHeight(cx, cz);
+          const crate = new THREE.Mesh(this.assets.geo.box, this.assets.mat.wood);
+          crate.scale.set(0.9, 0.9, 0.9);
+          crate.position.set(cx, cy + 0.45, cz);
+          crate.rotation.y = 0.4;
+          crate.castShadow = true;
+          crate.receiveShadow = true;
+          this.levelGroup.add(crate);
+          this.boulders.push({ x: cx, z: cz, radius: 0.65 });
+        });
+
+        if (this.levelNum === 6) {
+          for (let a = 0; a < 10; a++) {
+            const ang = (a / 10) * Math.PI * 2;
+            const r = 28;
+            const ax = Math.cos(ang) * r;
+            const az = Math.sin(ang) * r;
+            const ay = this.getTerrainHeight(ax, az);
+
+            const ribArch = new THREE.Group();
+            [-1, 1].forEach((side) => {
+              const ribLow = new THREE.Mesh(this.assets.geo.cyl, this.assets.mat.bone);
+              ribLow.scale.set(0.85, 7.5, 0.85);
+              ribLow.position.set(side * 3.2, 3.4, 0);
+              ribLow.rotation.z = side * 0.25;
+              ribLow.castShadow = true;
+              ribArch.add(ribLow);
+
+              const ribTop = new THREE.Mesh(this.assets.geo.cyl, this.assets.mat.bone);
+              ribTop.scale.set(0.65, 5.5, 0.65);
+              ribTop.position.set(side * 1.6, 8.2, 0);
+              ribTop.rotation.z = side * 0.72;
+              ribTop.castShadow = true;
+              ribArch.add(ribTop);
+            });
+            ribArch.position.set(ax, ay, az);
+            ribArch.rotation.y = ang + Math.PI / 2;
+            this.levelGroup.add(ribArch);
+            this.boulders.push({ x: ax + Math.cos(ang + Math.PI / 2) * -3.2, z: az + Math.sin(ang + Math.PI / 2) * -3.2, radius: 1.1 });
+            this.boulders.push({ x: ax + Math.cos(ang + Math.PI / 2) * 3.2, z: az + Math.sin(ang + Math.PI / 2) * 3.2, radius: 1.1 });
+          }
+
+          for (let i = 0; i < 42; i++) {
+            const x = (Math.random() - 0.5) * 68;
+            const z = (Math.random() - 0.5) * 68;
+            if (Math.hypot(x, z) < 7) continue;
+            const y = this.getTerrainHeight(x, z);
+
+            const pile = new THREE.Group();
+            for (let b = 0; b < 5; b++) {
+              const bone = new THREE.Mesh(this.assets.geo.cyl, this.assets.mat.bone);
+              bone.scale.set(0.28 + Math.random() * 0.15, 2.2 + Math.random() * 1.4, 0.28 + Math.random() * 0.15);
+              bone.position.set((Math.random() - 0.5) * 1.8, 0.35 + Math.random() * 0.4, (Math.random() - 0.5) * 1.8);
+              bone.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+              bone.castShadow = true;
+              pile.add(bone);
+            }
+            pile.position.set(x, y, z);
+            this.levelGroup.add(pile);
+            this.bushes.push({ x, z, radius: 2.3 });
+            this.boulders.push({ x, z, radius: 1.1 });
+          }
+          return;
+        }
+
+        if (this.levelNum === 5) {
+          for (let i = 0; i < 145; i++) {
+            const x = (Math.random() - 0.5) * 136;
+            const z = (Math.random() - 0.5) * 136;
+            if (Math.hypot(x, z) < 8) continue;
+            const y = this.getTerrainHeight(x, z);
+
+            if (i % 3 === 0) {
+              const spire = new THREE.Mesh(this.assets.geo.cone, this.assets.mat.redRock);
+              const sc = 1.6 + Math.random() * 2.8;
+              const h = 4.0 + Math.random() * 6.5;
+              spire.scale.set(sc, h, sc);
+              spire.position.set(x, y + h * 0.42, z);
+              spire.rotation.y = Math.random() * Math.PI;
+              spire.castShadow = true;
+              spire.receiveShadow = true;
+              this.levelGroup.add(spire);
+              this.boulders.push({ x, z, radius: sc * 0.48 });
+            } else if (i % 3 === 1) {
+              const bush = new THREE.Group();
+              for (let b = 0; b < 3; b++) {
+                const s = new THREE.Mesh(this.assets.geo.sphere, this.assets.mat.bush);
+                s.scale.set(1.8 + Math.random(), 1.5 + Math.random() * 0.5, 1.8 + Math.random());
+                s.position.set((b - 1) * 0.65, 0.7, (Math.random() - 0.5) * 0.6);
+                s.castShadow = true;
+                s.receiveShadow = true;
+                bush.add(s);
+              }
+              bush.position.set(x, y, z);
+              this.levelGroup.add(bush);
+              this.bushes.push({ x, z, radius: 2.8 });
+            } else {
+              const tree = new THREE.Group();
+              const h = 5.0 + Math.random() * 2.5;
+              const trunk = new THREE.Mesh(this.assets.geo.cyl, this.assets.mat.bark);
+              trunk.scale.set(0.45, h, 0.45);
+              trunk.position.y = h * 0.5;
+              trunk.castShadow = true;
+              tree.add(trunk);
+              for (let f = 0; f < 4; f++) {
+                const frond = new THREE.Mesh(this.assets.geo.cone, this.assets.mat.bush);
+                frond.scale.set(1.3, 2.4, 1.3);
+                frond.position.set(Math.cos(f * 1.57) * 0.9, h + 0.2, Math.sin(f * 1.57) * 0.9);
+                frond.rotation.z = Math.cos(f * 1.57) * 0.8;
+                frond.rotation.x = Math.sin(f * 1.57) * 0.8;
+                tree.add(frond);
+              }
+              tree.position.set(x, y, z);
+              this.levelGroup.add(tree);
+              this.boulders.push({ x, z, radius: 0.6 });
+            }
+          }
+          return;
+        }
+
+        if (this.levelNum === 4) {
+          const iceSpots = [
+            { x: 14, z: -12, r: 7.5 },
+            { x: -18, z: -15, r: 8.0 },
+            { x: 16, z: 18, r: 7.0 },
+            { x: -14, z: 22, r: 6.5 },
+            { x: 0, z: -26, r: 8.5 }
+          ];
+          iceSpots.forEach((ip) => {
+            const iGeo = new THREE.CircleGeometry(ip.r, 24);
+            iGeo.rotateX(-Math.PI / 2);
+            const iceMesh = new THREE.Mesh(iGeo, this.assets.mat.icePatch);
+            iceMesh.position.set(ip.x, this.getTerrainHeight(ip.x, ip.z) + 0.08, ip.z);
+            iceMesh.receiveShadow = true;
+            this.levelGroup.add(iceMesh);
+            this.icePatches.push(ip);
+          });
+
+          const fireSpots = [
+            { x: 0, z: -3.2 },
+            { x: 28, z: 8 },
+            { x: -28, z: -6 }
+          ];
+          const flameMat = new THREE.MeshBasicMaterial({ color: 0xff7b00 });
+          const innerFlameMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
+          fireSpots.forEach((fs) => {
+            const fy = this.getTerrainHeight(fs.x, fs.z);
+            const fireGroup = new THREE.Group();
+            for (let l = 0; l < 4; l++) {
+              const log = new THREE.Mesh(this.assets.geo.cyl, this.assets.mat.bark);
+              log.scale.set(0.22, 1.3, 0.22);
+              log.rotation.z = Math.PI / 2;
+              log.rotation.y = (l * Math.PI) / 4;
+              log.position.y = 0.12;
+              fireGroup.add(log);
+            }
+            const flame = new THREE.Mesh(this.assets.geo.cone, flameMat);
+            flame.scale.set(0.55, 1.25, 0.55);
+            flame.position.y = 0.7;
+            fireGroup.add(flame);
+
+            const innerFlame = new THREE.Mesh(this.assets.geo.cone, innerFlameMat);
+            innerFlame.scale.set(0.32, 0.85, 0.32);
+            innerFlame.position.y = 0.55;
+            fireGroup.add(innerFlame);
+
+            const light = new THREE.PointLight(0xff8822, 1.8, 16);
+            light.position.y = 1.4;
+            fireGroup.add(light);
+
+            fireGroup.position.set(fs.x, fy, fs.z);
+            this.levelGroup.add(fireGroup);
+            this.campfires.push({ x: fs.x, z: fs.z, radius: 6.5, flame, innerFlame, light });
+          });
+
+          const caveSpots = [
+            { x: -16, z: 8 },
+            { x: 20, z: -20 },
+            { x: 10, z: 32 }
+          ];
+          caveSpots.forEach((cs) => {
+            const cy = this.getTerrainHeight(cs.x, cs.z);
+            const cave = new THREE.Group();
+            const arch = new THREE.Mesh(this.assets.geo.sphere, this.assets.mat.glacialIce);
+            arch.scale.set(5.2, 3.6, 5.2);
+            arch.position.y = 1.4;
+            arch.castShadow = true;
+            arch.receiveShadow = true;
+            cave.add(arch);
+            cave.position.set(cs.x, cy, cs.z);
+            this.levelGroup.add(cave);
+            this.iceCaves.push({ x: cs.x, z: cs.z, radius: 3.4 });
+            this.bushes.push({ x: cs.x, z: cs.z, radius: 3.4 });
+          });
+
+          for (let i = 0; i < 85; i++) {
+            const x = (Math.random() - 0.5) * 140;
+            const z = (Math.random() - 0.5) * 140;
+            if (Math.hypot(x, z) < 9) continue;
+            const y = this.getTerrainHeight(x, z);
+
+            const pillar = new THREE.Mesh(this.assets.geo.cone, this.assets.mat.glacialIce);
+            const sc = 1.1 + Math.random() * 2.2;
+            const h = 3.5 + Math.random() * 5.5;
+            pillar.scale.set(sc, h, sc);
+            pillar.position.set(x, y + h * 0.45, z);
+            pillar.rotation.y = Math.random() * Math.PI;
+            pillar.castShadow = true;
+            pillar.receiveShadow = true;
+            this.levelGroup.add(pillar);
+            this.boulders.push({ x, z, radius: sc * 0.45 });
+          }
+          return;
+        }
+
+        if (this.levelNum === 2) {
+          const waterSpots = [
+            { x: 18, z: -15, r: 12 },
+            { x: -22, z: -12, r: 11 },
+            { x: 20, z: 22, r: 13 },
+            { x: -18, z: 24, r: 10 },
+            { x: 0, z: -32, r: 9 }
+          ];
+          waterSpots.forEach((wp) => {
+            const wGeo = new THREE.CircleGeometry(wp.r, 28);
+            wGeo.rotateX(-Math.PI / 2);
+            const water = new THREE.Mesh(wGeo, this.assets.mat.water);
+            water.position.set(wp.x, this.getTerrainHeight(wp.x, wp.z) + 0.06, wp.z);
+            water.receiveShadow = true;
+            this.levelGroup.add(water);
+            this.waterPools.push(wp);
+          });
+
+          for (let i = 0; i < 140; i++) {
+            const x = (Math.random() - 0.5) * 140;
+            const z = (Math.random() - 0.5) * 140;
+            if (Math.hypot(x, z) < 8) continue;
+            const y = this.getTerrainHeight(x, z);
+
+            if (i % 3 === 0) {
+              const reeds = new THREE.Group();
+              for (let r = 0; r < 7; r++) {
+                const blade = new THREE.Mesh(this.assets.geo.cyl, this.assets.mat.reed);
+                blade.scale.set(0.14, 2.5 + Math.random() * 1.1, 0.14);
+                blade.position.set((Math.random() - 0.5) * 1.8, 1.25, (Math.random() - 0.5) * 1.8);
+                blade.rotation.z = (Math.random() - 0.5) * 0.2;
+                blade.castShadow = true;
+                reeds.add(blade);
+              }
+              reeds.position.set(x, y, z);
+              this.levelGroup.add(reeds);
+              this.bushes.push({ x, z, radius: 2.6 });
+            } else if (i % 3 === 1) {
+              const log = new THREE.Mesh(this.assets.geo.cyl, this.assets.mat.mossyLog);
+              log.scale.set(1.2, 4.2, 1.2);
+              log.rotation.z = Math.PI / 2;
+              log.rotation.y = Math.random() * Math.PI;
+              log.position.set(x, y + 0.5, z);
+              log.castShadow = true;
+              log.receiveShadow = true;
+              this.levelGroup.add(log);
+              this.bushes.push({ x, z, radius: 2.4 });
+              this.boulders.push({ x, z, radius: 1.3 });
+            } else {
+              const tree = new THREE.Group();
+              const h = 4.2 + Math.random() * 2.2;
+              const trunk = new THREE.Mesh(this.assets.geo.cyl, this.assets.mat.mossyLog);
+              trunk.scale.set(0.5, h, 0.5);
+              trunk.position.y = h * 0.5;
+              trunk.castShadow = true;
+              tree.add(trunk);
+              tree.position.set(x, y, z);
+              this.levelGroup.add(tree);
+              this.boulders.push({ x, z, radius: 0.65 });
+            }
+          }
+
+          for (let i = 0; i < 610; i++) {
+            const x = (Math.random() - 0.5) * 140;
+            const z = (Math.random() - 0.5) * 140;
+            if (Math.hypot(x, z) < 7) continue;
+            const y = this.getTerrainHeight(x, z);
+
+            const grass = new THREE.Group();
+            for (let g = 0; g < 6; g++) {
+              const blade = new THREE.Mesh(this.assets.geo.cone, this.assets.mat.tallGrass);
+              blade.scale.set(0.55, 2.0 + Math.random() * 0.8, 0.55);
+              blade.position.set((Math.random() - 0.5) * 1.8, 0.95, (Math.random() - 0.5) * 1.8);
+              blade.rotation.z = (Math.random() - 0.5) * 0.28;
+              blade.castShadow = true;
+              grass.add(blade);
+            }
+            grass.position.set(x, y, z);
+            this.levelGroup.add(grass);
+            this.bushes.push({ x, z, radius: 2.4 });
+          }
+
+          for (let i = 0; i < 55; i++) {
+            const x = (Math.random() - 0.5) * 136;
+            const z = (Math.random() - 0.5) * 136;
+            if (Math.hypot(x, z) < 7) continue;
+            const y = this.getTerrainHeight(x, z);
+
+            const moundGroup = new THREE.Group();
+            const mound = new THREE.Mesh(this.assets.geo.sphere, this.assets.mat.tallGrass);
+            const mw = 2.2 + Math.random() * 1.8;
+            const mh = 0.65 + Math.random() * 0.45;
+            mound.scale.set(mw, mh, mw * (0.85 + Math.random() * 0.3));
+            mound.position.y = mh * 0.25;
+            mound.receiveShadow = true;
+            mound.castShadow = true;
+            moundGroup.add(mound);
+
+            for (let b = 0; b < 4; b++) {
+              const tuft = new THREE.Mesh(this.assets.geo.cone, this.assets.mat.bush);
+              tuft.scale.set(0.35, 1.1 + Math.random() * 0.5, 0.35);
+              tuft.position.set((Math.random() - 0.5) * mw * 0.5, mh * 0.55, (Math.random() - 0.5) * mw * 0.5);
+              moundGroup.add(tuft);
+            }
+
+            moundGroup.position.set(x, y, z);
+            this.levelGroup.add(moundGroup);
+            this.bushes.push({ x, z, radius: mw * 0.65 });
+          }
+
+          const dfBodyMat = new THREE.MeshStandardMaterial({ color: 0x2ec4b6, roughness: 0.3, metalness: 0.4 });
+          const dfWingMat = new THREE.MeshStandardMaterial({ color: 0xd8f3dc, roughness: 0.2, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+          for (let i = 0; i < 18; i++) {
+            const df = new THREE.Group();
+            const body = new THREE.Mesh(this.assets.geo.cyl, dfBodyMat);
+            body.scale.set(0.12, 1.4, 0.12);
+            body.rotation.x = Math.PI / 2;
+            df.add(body);
+
+            const head = new THREE.Mesh(this.assets.geo.sphere, dfBodyMat);
+            head.scale.set(0.22, 0.22, 0.22);
+            head.position.z = 0.72;
+            df.add(head);
+
+            const wingLeft = new THREE.Mesh(this.assets.geo.box, dfWingMat);
+            wingLeft.scale.set(1.3, 0.02, 0.32);
+            wingLeft.position.set(-0.65, 0.08, 0.15);
+            df.add(wingLeft);
+
+            const wingRight = new THREE.Mesh(this.assets.geo.box, dfWingMat);
+            wingRight.scale.set(1.3, 0.02, 0.32);
+            wingRight.position.set(0.65, 0.08, 0.15);
+            df.add(wingRight);
+
+            const bx = (Math.random() - 0.5) * 110;
+            const bz = (Math.random() - 0.5) * 110;
+            const by = this.getTerrainHeight(bx, bz) + 2.4 + Math.random() * 2.5;
+            df.position.set(bx, by, bz);
+            this.levelGroup.add(df);
+
+            this.dragonflies.push({
+              mesh: df,
+              wingLeft,
+              wingRight,
+              baseX: bx,
+              baseY: by,
+              baseZ: bz,
+              radius: 4 + Math.random() * 6,
+              speed: 0.6 + Math.random() * 0.7,
+              phase: Math.random() * Math.PI * 2
+            });
+          }
+          return;
+        }
+
+        // LEVEL 1 & LEVEL 3: SUNLIT VALLEY / VOLCANIC CANYON
+        for (let i = 0; i < 150; i++) {
+          const x = (Math.random() - 0.5) * 148;
+          const z = (Math.random() - 0.5) * 148;
+          if (Math.hypot(x, z) < 8) continue;
+          const y = this.getTerrainHeight(x, z);
+
+          if (i % 5 === 0) {
+            const bush = new THREE.Group();
+            for (let b = 0; b < 3; b++) {
+              const s = new THREE.Mesh(this.assets.geo.sphere, this.assets.mat.bush);
+              s.scale.set(1.7 + Math.random(), 1.4 + Math.random() * 0.5, 1.7 + Math.random());
+              s.position.set((b - 1) * 0.65, 0.65, (Math.random() - 0.5) * 0.6);
+              s.castShadow = true;
+              s.receiveShadow = true;
+              bush.add(s);
+            }
+            bush.position.set(x, y, z);
+            this.levelGroup.add(bush);
+            this.bushes.push({ x, z, radius: 2.7 });
+            this.boulders.push({ x, z, radius: 1.35 });
+          } else if (i % 5 === 1) {
+            const grass = new THREE.Group();
+            for (let g = 0; g < 5; g++) {
+              const blade = new THREE.Mesh(this.assets.geo.cone, this.assets.mat.tallGrass);
+              blade.scale.set(0.55, 1.9 + Math.random() * 0.6, 0.55);
+              blade.position.set((Math.random() - 0.5) * 1.6, 0.9, (Math.random() - 0.5) * 1.6);
+              blade.rotation.z = (Math.random() - 0.5) * 0.25;
+              blade.castShadow = true;
+              grass.add(blade);
+            }
+            grass.position.set(x, y, z);
+            this.levelGroup.add(grass);
+            this.bushes.push({ x, z, radius: 2.4 });
+            this.boulders.push({ x, z, radius: 0.95 });
+          } else if (i % 5 === 2) {
+            const tree = new THREE.Group();
+            const h = 4.5 + Math.random() * 2.5;
+            const trunk = new THREE.Mesh(this.assets.geo.cyl, this.assets.mat.bark);
+            trunk.scale.set(0.45, h, 0.45);
+            trunk.position.y = h * 0.5;
+            trunk.castShadow = true;
+            trunk.receiveShadow = true;
+            tree.add(trunk);
+
+            for (let f = 0; f < 4; f++) {
+              const frond = new THREE.Mesh(this.assets.geo.cone, this.assets.mat.bush);
+              frond.scale.set(1.2, 2.2, 1.2);
+              frond.position.set(Math.cos(f * 1.57) * 0.9, h + 0.2, Math.sin(f * 1.57) * 0.9);
+              frond.rotation.z = Math.cos(f * 1.57) * 0.8;
+              frond.rotation.x = Math.sin(f * 1.57) * 0.8;
+              frond.castShadow = true;
+              tree.add(frond);
+            }
+            tree.position.set(x, y, z);
+            this.levelGroup.add(tree);
+            this.boulders.push({ x, z, radius: 0.6 });
+          } else if (i % 10 === 3) {
+            const log = new THREE.Mesh(this.assets.geo.cyl, this.assets.mat.bark);
+            log.scale.set(1.3, 3.6, 1.3);
+            log.rotation.z = Math.PI / 2;
+            log.rotation.y = Math.random() * Math.PI;
+            log.position.set(x, y + 0.55, z);
+            log.castShadow = true;
+            log.receiveShadow = true;
+            this.levelGroup.add(log);
+            this.bushes.push({ x, z, radius: 2.5 });
+            this.boulders.push({ x, z, radius: 1.25 });
+          } else {
+            const rock = new THREE.Mesh(this.assets.geo.sphere, this.levelNum === 3 ? this.assets.mat.basalt : this.assets.mat.rock);
+            const sc = 1.2 + Math.random() * 2.4;
+            const isPillar = i % 4 === 0;
+            rock.scale.set(sc, isPillar ? sc * 1.4 : sc * 0.7, sc * 0.9);
+            rock.position.set(x, y + sc * (isPillar ? 0.5 : 0.25), z);
+            rock.rotation.y = Math.random() * Math.PI;
+            rock.castShadow = true;
+            rock.receiveShadow = true;
+            this.levelGroup.add(rock);
+            this.boulders.push({ x, z, radius: sc * 0.55 });
+          }
+        }
+      }
+
+      isPlayerInWater(x, z) {
+        return this.waterPools.some((wp) => Math.hypot(x - wp.x, z - wp.z) < wp.r);
+      }
+
+      isPlayerOnIce(x, z) {
+        return this.icePatches.some((ip) => Math.hypot(x - ip.x, z - ip.z) < ip.r);
+      }
+
+      isPlayerNearWarmth(x, z) {
+        const nearFire = this.campfires.some((cf) => Math.hypot(x - cf.x, z - cf.z) < cf.radius);
+        const inCave = this.iceCaves.some((ic) => Math.hypot(x - ic.x, z - ic.z) < ic.radius);
+        return nearFire || inCave;
+      }
+
+      isPlayerInLava(x, z) {
+        if (this.lavaPools.some((lp) => Math.hypot(x - lp.x, z - lp.z) < lp.r)) {
+          return true;
+        }
+        for (const r of this.lavaRivers) {
+          const dx = r.x2 - r.x1;
+          const dz = r.z2 - r.z1;
+          const lenSq = dx * dx + dz * dz;
+          if (lenSq < 0.001) continue;
+          const t = Math.max(0, Math.min(1, ((x - r.x1) * dx + (z - r.z1) * dz) / lenSq));
+          const projX = r.x1 + t * dx;
+          const projZ = r.z1 + t * dz;
+          if (Math.hypot(x - projX, z - projZ) < r.halfWidth) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      update(playerPos, dt) {
+        if (this.levelNum === 6) {
+          GAME_STATE.currentZone = Math.hypot(playerPos.x, playerPos.z) < 28 ? 'The Apex Nest' : 'Crater Rim';
+          return;
+        }
+        if (this.levelNum === 5) {
+          GAME_STATE.currentZone = Math.hypot(playerPos.x, playerPos.z) > 36 ? 'Red Rock Rim' : 'Midnight Canyon';
+          return;
+        }
+        if (this.levelNum === 4) {
+          GAME_STATE.currentZone = Math.hypot(playerPos.x, playerPos.z) > 36 ? 'Glacier Ridge' : 'Frozen Basin';
+          const t = performance.now() * 0.008;
+          this.campfires.forEach((cf, idx) => {
+            const flicker = 0.85 + Math.sin(t * 2.5 + idx) * 0.2;
+            cf.flame.scale.y = 1.25 * flicker;
+            cf.innerFlame.scale.y = 0.85 * (1.1 - (flicker - 0.85));
+            cf.light.intensity = 1.6 + Math.sin(t * 3.1 + idx) * 0.4;
+          });
+          return;
+        }
+        if (this.levelNum === 2) {
+          GAME_STATE.currentZone = 'Misty Amber Swamp';
+          const t = performance.now() * 0.001;
+          this.dragonflies.forEach((df) => {
+            const ang = t * df.speed + df.phase;
+            const nx = df.baseX + Math.cos(ang) * df.radius;
+            const nz = df.baseZ + Math.sin(ang * 1.3) * df.radius;
+            const ny = df.baseY + Math.sin(ang * 2.5) * 0.45;
+            df.mesh.rotation.y = Math.atan2(nx - df.mesh.position.x, nz - df.mesh.position.z);
+            df.mesh.position.set(nx, ny, nz);
+            const flap = Math.sin(t * 28 + df.phase) * 0.45;
+            df.wingLeft.rotation.z = flap;
+            df.wingRight.rotation.z = -flap;
+          });
+          return;
+        }
+        if (this.levelNum === 3) {
+          GAME_STATE.currentZone = 'Volcanic Canyon';
+          return;
+        }
+        if (Math.hypot(playerPos.x, playerPos.z) < 10) {
+          GAME_STATE.currentZone = 'Base Camp';
+          const baseColor = new THREE.Color(0x87a8b8);
+          this.scene.background.lerp(baseColor, dt * 1.5);
+          this.scene.fog.color.lerp(baseColor, dt * 1.5);
+          return;
+        }
+        const z = this.zones.find(
+          (zone) => playerPos.x >= zone.xMin && playerPos.x < zone.xMax && playerPos.z >= zone.zMin && playerPos.z < zone.zMax
+        );
+        if (z) {
+          GAME_STATE.currentZone = z.name;
+          const targetColor = new THREE.Color(z.fogColor);
+          this.scene.background.lerp(targetColor, dt * 1.5);
+          this.scene.fog.color.lerp(targetColor, dt * 1.5);
+        }
+      }
+
+      isPlayerInBush(x, z) {
+        return this.bushes.some((b) => Math.hypot(x - b.x, z - b.z) < b.radius);
+      }
+
+      isOccludedByObject(x1, z1, x2, z2) {
+        const dx = x2 - x1;
+        const dz = z2 - z1;
+        const lenSq = dx * dx + dz * dz;
+        if (lenSq < 0.001) return false;
+        const checkList = [...this.boulders, ...this.bushes];
+        for (const obj of checkList) {
+          const t = Math.max(0, Math.min(1, ((obj.x - x1) * dx + (obj.z - z1) * dz) / lenSq));
+          const projX = x1 + t * dx;
+          const projZ = z1 + t * dz;
+          if (Math.hypot(obj.x - projX, obj.z - projZ) < obj.radius * 0.95) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      resolveBoulderCollision(pos) {
+        const playerRadius = 0.6;
+        for (const b of this.boulders) {
+          const dx = pos.x - b.x;
+          const dz = pos.z - b.z;
+          const dist = Math.hypot(dx, dz);
+          const minDist = b.radius + playerRadius;
+          if (dist < minDist && dist > 0.001) {
+            const push = (minDist - dist) / dist;
+            pos.x += dx * push;
+            pos.z += dz * push;
+          }
+        }
+      }
+    }
+
+    class PlayerController {
+      constructor(scene, assets, zoneManager) {
+        this.zoneManager = zoneManager;
+        this.group = new THREE.Group();
+        this.body = new THREE.Group();
+        this.velX = 0;
+        this.velZ = 0;
+        this.stepTimer = 0;
+
+        // Articulated Legs with Boots
+        this.leftLeg = new THREE.Group();
+        this.leftLeg.position.set(-0.17, 0.85, 0);
+        const lTrouser = new THREE.Mesh(assets.geo.cyl, assets.mat.brownTrousers);
+        lTrouser.scale.set(0.24, 0.62, 0.24);
+        lTrouser.position.y = -0.31;
+        lTrouser.castShadow = true;
+        this.leftLeg.add(lTrouser);
+        const lBoot = new THREE.Mesh(assets.geo.box, assets.mat.leather);
+        lBoot.scale.set(0.24, 0.24, 0.34);
+        lBoot.position.set(0, -0.73, 0.04);
+        lBoot.castShadow = true;
+        this.leftLeg.add(lBoot);
+        this.body.add(this.leftLeg);
+
+        this.rightLeg = new THREE.Group();
+        this.rightLeg.position.set(0.17, 0.85, 0);
+        const rTrouser = new THREE.Mesh(assets.geo.cyl, assets.mat.brownTrousers);
+        rTrouser.scale.set(0.24, 0.62, 0.24);
+        rTrouser.position.y = -0.31;
+        rTrouser.castShadow = true;
+        this.rightLeg.add(rTrouser);
+        const rBoot = new THREE.Mesh(assets.geo.box, assets.mat.leather);
+        rBoot.scale.set(0.24, 0.24, 0.34);
+        rBoot.position.set(0, -0.73, 0.04);
+        rBoot.castShadow = true;
+        this.rightLeg.add(rBoot);
+        this.body.add(this.rightLeg);
+
+        // Torso, Utility Belt & Satchel
+        const torso = new THREE.Mesh(assets.geo.box, assets.mat.jacket);
+        torso.scale.set(0.64, 0.78, 0.36);
+        torso.position.set(0, 1.24, 0);
+        torso.castShadow = true;
+        this.body.add(torso);
+
+        const belt = new THREE.Mesh(assets.geo.box, assets.mat.leather);
+        belt.scale.set(0.67, 0.11, 0.39);
+        belt.position.set(0, 0.9, 0);
+        this.body.add(belt);
+
+        const buckle = new THREE.Mesh(assets.geo.box, assets.mat.metal);
+        buckle.scale.set(0.14, 0.1, 0.05);
+        buckle.position.set(0, 0.9, 0.2);
+        this.body.add(buckle);
+
+        const satchel = new THREE.Mesh(assets.geo.box, assets.mat.leather);
+        satchel.scale.set(0.16, 0.32, 0.28);
+        satchel.position.set(-0.36, 1.0, 0);
+        satchel.castShadow = true;
+        this.body.add(satchel);
+
+        // Neck & Sculpted Head
+        const neck = new THREE.Mesh(assets.geo.cyl, assets.mat.skin);
+        neck.scale.set(0.18, 0.18, 0.18);
+        neck.position.set(0, 1.66, 0);
+        this.body.add(neck);
+
+        const head = new THREE.Mesh(assets.geo.sphere, assets.mat.skin);
+        head.scale.set(0.42, 0.46, 0.44);
+        head.position.set(0, 1.9, 0);
+        head.castShadow = true;
+        this.body.add(head);
+
+        const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.2 });
+        [-0.09, 0.09].forEach((ex) => {
+          const eye = new THREE.Mesh(assets.geo.sphere, eyeMat);
+          eye.scale.set(0.055, 0.055, 0.055);
+          eye.position.set(ex, 1.93, 0.19);
+          this.body.add(eye);
+        });
+        const nose = new THREE.Mesh(assets.geo.cone, assets.mat.skin);
+        nose.scale.set(0.07, 0.11, 0.07);
+        nose.rotation.x = Math.PI / 2;
+        nose.position.set(0, 1.88, 0.22);
+        this.body.add(nose);
+
+        // Detailed Explorer Hat with Leather Band
+        const hatBrim = new THREE.Mesh(assets.geo.cyl, assets.mat.blackHat);
+        hatBrim.scale.set(0.92, 0.05, 0.92);
+        hatBrim.position.set(0, 2.09, 0);
+        hatBrim.castShadow = true;
+        this.body.add(hatBrim);
+
+        const hatBand = new THREE.Mesh(assets.geo.cyl, assets.mat.leather);
+        hatBand.scale.set(0.49, 0.07, 0.49);
+        hatBand.position.set(0, 2.14, 0);
+        this.body.add(hatBand);
+
+        const hatCrown = new THREE.Mesh(assets.geo.cyl, assets.mat.blackHat);
+        hatCrown.scale.set(0.46, 0.26, 0.46);
+        hatCrown.position.set(0, 2.25, 0);
+        hatCrown.castShadow = true;
+        this.body.add(hatCrown);
+
+        // Articulated Arms
+        this.leftArm = new THREE.Group();
+        this.leftArm.position.set(-0.42, 1.52, 0);
+        const lSleeve = new THREE.Mesh(assets.geo.cyl, assets.mat.jacket);
+        lSleeve.scale.set(0.18, 0.48, 0.18);
+        lSleeve.position.y = -0.24;
+        lSleeve.castShadow = true;
+        this.leftArm.add(lSleeve);
+        const lHand = new THREE.Mesh(assets.geo.sphere, assets.mat.skin);
+        lHand.scale.set(0.14, 0.14, 0.14);
+        lHand.position.y = -0.52;
+        this.leftArm.add(lHand);
+        this.body.add(this.leftArm);
+
+        this.rightArm = new THREE.Group();
+        this.rightArm.position.set(0.42, 1.52, 0);
+        const rSleeve = new THREE.Mesh(assets.geo.cyl, assets.mat.jacket);
+        rSleeve.scale.set(0.18, 0.48, 0.18);
+        rSleeve.position.y = -0.24;
+        rSleeve.castShadow = true;
+        this.rightArm.add(rSleeve);
+        const rHand = new THREE.Mesh(assets.geo.sphere, assets.mat.skin);
+        rHand.scale.set(0.14, 0.14, 0.14);
+        rHand.position.y = -0.52;
+        this.rightArm.add(rHand);
+        this.body.add(this.rightArm);
+
+        // Detailed Pickaxe
+        this.pickaxe = new THREE.Group();
+        const handle = new THREE.Mesh(assets.geo.cyl, assets.mat.wood);
+        handle.scale.set(0.065, 0.95, 0.065);
+        handle.position.set(0, 0.35, 0);
+        this.pickaxe.add(handle);
+
+        const headPick = new THREE.Mesh(assets.geo.box, assets.mat.metal);
+        headPick.scale.set(0.68, 0.08, 0.09);
+        headPick.position.set(0, 0.8, 0);
+        this.pickaxe.add(headPick);
+
+        this.pickaxe.position.set(0.44, 1.05, 0.24);
+        this.pickaxe.rotation.x = Math.PI / 3;
+        this.body.add(this.pickaxe);
+
+        this.group.add(this.body);
+        scene.add(this.group);
+      }
+
+      update(dt, time) {
+        const px = this.group.position.x;
+        const pz = this.group.position.z;
+        GAME_STATE.inWater = this.zoneManager.isPlayerInWater(px, pz);
+        GAME_STATE.onIce = this.zoneManager.isPlayerOnIce(px, pz);
+
+        let speed = GAME_STATE.isHiding ? 3.2 : (GAME_STATE.isDigging ? 0 : 7.5);
+        if (GAME_STATE.inWater && speed > 0) {
+          speed *= 0.68;
+        }
+
+        const mx = GAME_STATE.moveX;
+        const my = GAME_STATE.moveY;
+        const isMoving = Math.hypot(mx, my) > 0.05;
+        GAME_STATE.makingSplashNoise = GAME_STATE.inWater && isMoving && !GAME_STATE.isHiding;
+
+        const forwardX = -Math.sin(GAME_STATE.camYaw);
+        const forwardZ = -Math.cos(GAME_STATE.camYaw);
+        const rightX = Math.cos(GAME_STATE.camYaw);
+        const rightZ = -Math.sin(GAME_STATE.camYaw);
+
+        const targetVx = (isMoving && speed > 0) ? (forwardX * -my + rightX * mx) * speed : 0;
+        const targetVz = (isMoving && speed > 0) ? (forwardZ * -my + rightZ * mx) * speed : 0;
+
+        if (GAME_STATE.onIce) {
+          this.velX = THREE.MathUtils.lerp(this.velX, targetVx * 1.15, dt * 1.8);
+          this.velZ = THREE.MathUtils.lerp(this.velZ, targetVz * 1.15, dt * 1.8);
+        } else {
+          this.velX = targetVx;
+          this.velZ = targetVz;
+        }
+
+        const dx = this.velX * dt;
+        const dz = this.velZ * dt;
+
+        if (Math.hypot(this.velX, this.velZ) > 0.2) {
+          this.group.position.x = THREE.MathUtils.clamp(this.group.position.x + dx, -75, 75);
+          this.group.position.z = THREE.MathUtils.clamp(this.group.position.z + dz, -75, 75);
+          if (isMoving) {
+            this.group.rotation.y = Math.atan2(dx, dz);
+          }
+
+          this.leftLeg.rotation.x = Math.sin(time * 10) * 0.52;
+          this.rightLeg.rotation.x = -Math.sin(time * 10) * 0.52;
+          this.leftArm.rotation.x = -Math.sin(time * 10) * 0.45;
+          this.rightArm.rotation.x = Math.sin(time * 10) * 0.25;
+
+          this.stepTimer += dt * (GAME_STATE.isHiding ? 2.6 : 4.2);
+          if (this.stepTimer >= 1) {
+            this.stepTimer -= 1;
+            SoundFX.play('step', GAME_STATE.isHiding ? 0.22 : 0.7);
+          }
+        } else {
+          this.stepTimer = 0.8;
+          this.leftLeg.rotation.x = 0;
+          this.rightLeg.rotation.x = 0;
+          this.leftArm.rotation.x = 0;
+          this.rightArm.rotation.x = 0;
+        }
+
+        if (GAME_STATE.currentLevel === 4) {
+          const nearWarmth = this.zoneManager.isPlayerNearWarmth(this.group.position.x, this.group.position.z);
+          GAME_STATE.isWarming = nearWarmth;
+          if (nearWarmth) {
+            GAME_STATE.warmth = Math.min(100, GAME_STATE.warmth + 18 * dt);
+            GAME_STATE.isFreezing = false;
+          } else {
+            GAME_STATE.warmth = Math.max(0, GAME_STATE.warmth - 4.5 * dt);
+            GAME_STATE.isFreezing = GAME_STATE.warmth <= 0;
+            if (GAME_STATE.isFreezing) {
+              GAME_STATE.health = Math.max(0, GAME_STATE.health - 7.5 * dt);
+            }
+          }
+        } else {
+          GAME_STATE.isWarming = false;
+          GAME_STATE.isFreezing = false;
+        }
+
+        if (this.zoneManager.isPlayerInLava(this.group.position.x, this.group.position.z)) {
+          GAME_STATE.health = Math.max(0, GAME_STATE.health - 28 * dt);
+        }
+
+        this.zoneManager.resolveBoulderCollision(this.group.position);
+        const targetScaleY = GAME_STATE.isHiding ? 0.65 : 1.0;
+        this.body.scale.y = THREE.MathUtils.lerp(this.body.scale.y, targetScaleY, dt * 10);
+        this.group.position.y = this.zoneManager.getTerrainHeight(this.group.position.x, this.group.position.z);
+      }
+
+      reset() {
+        this.velX = 0;
+        this.velZ = 0;
+        const startZ = GAME_STATE.currentLevel === 6 ? 28 : 0;
+        this.group.position.set(0, this.zoneManager.getTerrainHeight(0, startZ), startZ);
+      }
+    }
+
+    class DigManager {
+      constructor(levelGroup, assets, zoneManager) {
+        this.levelGroup = levelGroup;
+        this.assets = assets;
+        this.zoneManager = zoneManager;
+        this.sites = [];
+        this.clues = [];
+        this.particles = [];
+        this.buildSites();
+      }
+
+      buildSites() {
+        const isBossLevel = GAME_STATE.currentLevel === 6;
+        GAME_STATE.bones.forEach((b) => {
+          const y = this.zoneManager.getTerrainHeight(b.x, b.z);
+          const site = new THREE.Group();
+
+          const mound = new THREE.Mesh(this.assets.geo.sphere, this.assets.mat.mound);
+          mound.scale.set(2.4, 0.5, 2.4);
+          mound.receiveShadow = true;
+          site.add(mound);
+
+          const bone = new THREE.Mesh(this.assets.geo.box, isBossLevel ? this.assets.mat.goldBone : this.assets.mat.bone);
+          bone.scale.set(isBossLevel ? 1.1 : 0.8, isBossLevel ? 0.35 : 0.25, isBossLevel ? 0.35 : 0.25);
+          bone.position.set(0, 0.28, 0);
+          bone.rotation.z = 0.3;
+          bone.castShadow = true;
+          site.add(bone);
+
+          const ringGeo = new THREE.RingGeometry(1.1, 1.35, 24);
+          ringGeo.rotateX(-Math.PI / 2);
+          const ringMat = new THREE.MeshBasicMaterial({ color: isBossLevel ? 0xffaa00 : 0xffd166, side: THREE.DoubleSide, transparent: true, opacity: 0.75 });
+          const ring = new THREE.Mesh(ringGeo, ringMat);
+          ring.position.y = 0.08;
+          site.add(ring);
+
+          site.position.set(b.x, y, b.z);
+          this.levelGroup.add(site);
+          this.sites.push({ boneData: b, mesh: site, ring });
+
+          const dirAngle = Math.atan2(b.x, b.z);
+          for (let c = 1; c <= 3; c++) {
+            const dist = Math.max(4, Math.hypot(b.x, b.z) - c * 9);
+            const cx = Math.sin(dirAngle) * dist + (Math.random() - 0.5) * 2;
+            const cz = Math.cos(dirAngle) * dist + (Math.random() - 0.5) * 2;
+            const cy = this.zoneManager.getTerrainHeight(cx, cz);
+            const clue = new THREE.Mesh(this.assets.geo.cone, this.assets.mat.clueGlow);
+            clue.scale.set(0.35, 0.7, 0.35);
+            clue.position.set(cx, cy + 0.35, cz);
+            clue.rotation.x = 0.2;
+            this.levelGroup.add(clue);
+            this.clues.push(clue);
+          }
+        });
+      }
+
+      spawnParticles(x, y, z) {
+        for (let i = 0; i < 8; i++) {
+          const p = new THREE.Mesh(this.assets.geo.box, this.assets.mat.mound);
+          p.scale.set(0.18, 0.18, 0.18);
+          p.position.set(x, y + 0.3, z);
+          this.levelGroup.add(p);
+          this.particles.push({
+            mesh: p,
+            vx: (Math.random() - 0.5) * 4,
+            vy: 2 + Math.random() * 3,
+            vz: (Math.random() - 0.5) * 4,
+            life: 0.6
+          });
+        }
+      }
+
+      update(dt, time, player) {
+        const isNight = GAME_STATE.currentLevel === 5;
+        const lightBoost = !isNight || GAME_STATE.flashlightOn;
+        this.assets.mat.clueGlow.emissiveIntensity = lightBoost ? 1.0 : 0.12;
+
+        let closest = null;
+        let minDist = 3.5;
+        this.sites.forEach((site) => {
+          site.ring.rotation.z += dt * 1.5;
+          site.ring.material.opacity = lightBoost ? 0.75 : 0.15;
+          if (!site.boneData.found) {
+            const d = Math.hypot(player.group.position.x - site.boneData.x, player.group.position.z - site.boneData.z);
+            if (d < minDist) {
+              minDist = d;
+              closest = site;
+            }
+          }
+        });
+        GAME_STATE.nearestBone = closest ? closest.boneData : null;
+
+        if (GAME_STATE.isDigging && closest) {
+          if (GAME_STATE.tremorActive) {
+            GAME_STATE.digProgress = Math.max(0, GAME_STATE.digProgress - dt * 0.65);
+          } else {
+            GAME_STATE.digProgress += dt * 0.55;
+            player.pickaxe.rotation.x = Math.PI / 3 + Math.sin(time * 16) * 0.8;
+            if (Math.random() < 0.25) {
+              SoundFX.play('dig');
+              this.spawnParticles(closest.boneData.x, player.group.position.y, closest.boneData.z);
+            }
+            if (GAME_STATE.digProgress >= 1) {
+              SoundFX.play('found');
+              closest.boneData.found = true;
+              closest.mesh.visible = false;
+              GAME_STATE.isDigging = false;
+              GAME_STATE.digProgress = 0;
+              if (GAME_STATE.bones.every((b) => b.found)) {
+                GAME_STATE.isVictory = true;
+                if (GAME_STATE.currentLevel < 6) {
+                  GAME_STATE.unlockedLevel = Math.max(GAME_STATE.unlockedLevel, GAME_STATE.currentLevel + 1);
+                }
+              }
+              saveGameState();
+            }
+          }
+        } else {
+          GAME_STATE.isDigging = false;
+          GAME_STATE.digProgress = 0;
+          player.pickaxe.rotation.x = THREE.MathUtils.lerp(player.pickaxe.rotation.x, Math.PI / 3, dt * 8);
+        }
+
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          const p = this.particles[i];
+          p.life -= dt;
+          p.vy -= 9.8 * dt;
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.y += p.vy * dt;
+          p.mesh.position.z += p.vz * dt;
+          if (p.life <= 0) {
+            this.levelGroup.remove(p.mesh);
+            this.particles.splice(i, 1);
+          }
+        }
+      }
+
+      reset() {
+        GAME_STATE.bones.forEach((b) => { b.found = false; });
+        this.sites.forEach((site) => { site.mesh.visible = true; });
+      }
+    }
+
+    class DinoAI {
+      constructor(levelGroup, assets, zoneManager, levelNum) {
+        this.levelGroup = levelGroup;
+        this.assets = assets;
+        this.zoneManager = zoneManager;
+        this.levelNum = levelNum;
+        this.dinosaurs = [];
+        this.buildDinosaurs();
+      }
+
+      getRosterForLevel() {
+        if (this.levelNum === 6) {
+          return [
+            { name: 'Alpha T-Rex', color: '#5e0b15', dark: '#1f0306', pattern: 'striped', scale: 3.1, speed: 5.6, detect: 24, damage: 55, biped: true, isBoss: true }
+          ];
+        }
+        if (this.levelNum === 5) {
+          return [
+            { name: 'Velociraptor', color: '#1b3b2b', dark: '#0b1c13', pattern: 'striped', scale: 1.15, speed: 6.8, detect: 15, damage: 34, biped: true, pairId: 0, pairOffset: 0 },
+            { name: 'Velociraptor', color: '#224735', dark: '#0e2418', pattern: 'striped', scale: 1.15, speed: 6.8, detect: 15, damage: 34, biped: true, pairId: 0, pairOffset: 3.5 },
+            { name: 'Velociraptor', color: '#1b3b2b', dark: '#0b1c13', pattern: 'striped', scale: 1.15, speed: 6.8, detect: 15, damage: 34, biped: true, pairId: 1, pairOffset: 0 },
+            { name: 'Velociraptor', color: '#224735', dark: '#0e2418', pattern: 'striped', scale: 1.15, speed: 6.8, detect: 15, damage: 34, biped: true, pairId: 1, pairOffset: 3.5 }
+          ];
+        }
+        if (this.levelNum === 4) {
+          return [
+            { name: 'Woolly Mammoth', color: '#5c3a21', dark: '#2e1b0d', pattern: 'mottled', scale: 2.25, speed: 4.1, detect: 16, damage: 38, biped: false },
+            { name: 'Woolly Mammoth', color: '#4f311b', dark: '#241409', pattern: 'mottled', scale: 2.15, speed: 4.0, detect: 15, damage: 36, biped: false },
+            { name: 'Yutyrannus', color: '#cbd5e1', dark: '#475569', pattern: 'striped', scale: 1.75, speed: 5.6, detect: 20, damage: 34, biped: true },
+            { name: 'Saber-tooth Tiger', color: '#d99b52', dark: '#784b1a', pattern: 'spotted', scale: 1.05, speed: 6.8, detect: 18, damage: 30, biped: false },
+            { name: 'Saber-tooth Tiger', color: '#cfa063', dark: '#6e4519', pattern: 'spotted', scale: 1.05, speed: 6.7, detect: 18, damage: 30, biped: false }
+          ];
+        }
+        if (this.levelNum === 2) {
+          return [
+            { name: 'Dilophosaurus', color: '#3b7d54', dark: '#1c402a', pattern: 'spotted', scale: 1.1, speed: 6.4, detect: 16, damage: 28, biped: true },
+            { name: 'Dilophosaurus', color: '#42875d', dark: '#1e452d', pattern: 'spotted', scale: 1.1, speed: 6.4, detect: 16, damage: 28, biped: true },
+            { name: 'Spinosaurus', color: '#2b6b6b', dark: '#123838', pattern: 'striped', scale: 1.9, speed: 4.9, detect: 18, damage: 36, biped: true },
+            { name: 'Spinosaurus', color: '#337570', dark: '#17403d', pattern: 'striped', scale: 1.9, speed: 4.9, detect: 18, damage: 36, biped: true },
+            { name: 'Cayman Alligator', color: '#2d4a22', dark: '#162610', pattern: 'mottled', scale: 1.15, speed: 5.2, detect: 14, damage: 26, biped: false },
+            { name: 'Cayman Alligator', color: '#355428', dark: '#1a2b13', pattern: 'mottled', scale: 1.15, speed: 5.2, detect: 14, damage: 26, biped: false }
+          ];
+        }
+        if (this.levelNum === 3) {
+          return [
+            { name: 'T-Rex', color: '#9e212b', dark: '#3d080d', pattern: 'mottled', scale: 2.3, speed: 4.8, detect: 25, damage: 48, biped: true },
+            { name: 'T-Rex', color: '#8a1b24', dark: '#36060a', pattern: 'mottled', scale: 2.2, speed: 4.7, detect: 24, damage: 45, biped: true },
+            { name: 'Ankylosaurus', color: '#5c4b43', dark: '#2b221e', pattern: 'mottled', scale: 1.5, speed: 3.4, detect: 14, damage: 30, biped: false },
+            { name: 'Ankylosaurus', color: '#635147', dark: '#2e241f', pattern: 'mottled', scale: 1.5, speed: 3.4, detect: 14, damage: 30, biped: false }
+          ];
+        }
+        return [
+          { name: 'Velociraptor', color: '#2b9348', dark: '#144522', pattern: 'striped', scale: 1.0, speed: 6.2, detect: 16, damage: 32, biped: true },
+          { name: 'T-Rex', color: '#b52b36', dark: '#4d0c11', pattern: 'mottled', scale: 2.2, speed: 4.5, detect: 22, damage: 35, biped: true },
+          { name: 'Triceratops', color: '#3b6e8c', dark: '#1a3647', pattern: 'mottled', scale: 1.5, speed: 4.0, detect: 14, damage: 28, biped: false },
+          { name: 'Dilophosaurus', color: '#d97706', dark: '#6b3403', pattern: 'spotted', scale: 1.15, speed: 5.5, detect: 15, damage: 30, biped: true }
+        ];
+      }
+
+      buildDinosaurs() {
+        const types = this.getRosterForLevel();
+        const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.2 });
+        const toothMat = new THREE.MeshStandardMaterial({ color: 0xf5f0e6, roughness: 0.35 });
+
+        for (let i = 0; i < types.length; i++) {
+          const t = types[i];
+          const dino = new THREE.Group();
+          const skinTex = this.assets.createDinoScaleTexture(512, t.color, t.dark, t.pattern);
+          const mat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            map: skinTex,
+            bumpMap: skinTex,
+            bumpScale: 0.11,
+            roughness: t.name === 'Woolly Mammoth' ? 0.92 : 0.56,
+            metalness: 0.05
+          });
+
+          const body = new THREE.Mesh(this.assets.geo.sphere, mat);
+          if (t.name === 'Cayman Alligator') {
+            body.scale.set(1.15 * t.scale, 0.55 * t.scale, 2.3 * t.scale);
+            body.position.y = 0.65 * t.scale;
+          } else {
+            body.scale.set(1.05 * t.scale, 0.95 * t.scale, 2.05 * t.scale);
+            body.position.y = 1.3 * t.scale;
+          }
+          body.castShadow = true;
+          dino.add(body);
+
+          if (t.name === 'Spinosaurus') {
+            const sail = new THREE.Mesh(this.assets.geo.box, mat);
+            sail.scale.set(0.12 * t.scale, 0.95 * t.scale, 1.5 * t.scale);
+            sail.position.set(0, 2.05 * t.scale, -0.05 * t.scale);
+            sail.castShadow = true;
+            dino.add(sail);
+          }
+
+          if (t.name === 'Yutyrannus') {
+            const featherMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.85 });
+            for (let f = 0; f < 5; f++) {
+              const plume = new THREE.Mesh(this.assets.geo.cone, featherMat);
+              plume.scale.set(0.28 * t.scale, 0.65 * t.scale, 0.45 * t.scale);
+              plume.rotation.x = -0.35;
+              plume.position.set(0, 1.92 * t.scale, (0.6 - f * 0.45) * t.scale);
+              dino.add(plume);
+            }
+          }
+
+          if (t.name === 'Ankylosaurus') {
+            const shell = new THREE.Mesh(this.assets.geo.sphere, mat);
+            shell.scale.set(1.35 * t.scale, 0.55 * t.scale, 1.8 * t.scale);
+            shell.position.set(0, 1.55 * t.scale, 0);
+            shell.castShadow = true;
+            dino.add(shell);
+          }
+
+          const neck = new THREE.Mesh(this.assets.geo.cyl, mat);
+          if (t.name === 'Cayman Alligator') {
+            neck.scale.set(0.42 * t.scale, 0.45 * t.scale, 0.42 * t.scale);
+            neck.rotation.x = Math.PI / 2.2;
+            neck.position.set(0, 0.68 * t.scale, 1.05 * t.scale);
+          } else {
+            neck.scale.set(0.45 * t.scale, 0.85 * t.scale, 0.45 * t.scale);
+            neck.rotation.x = Math.PI / 5;
+            neck.position.set(0, 1.68 * t.scale, 0.82 * t.scale);
+          }
+          neck.castShadow = true;
+          dino.add(neck);
+
+          const headGroup = new THREE.Group();
+          if (t.name === 'Cayman Alligator') {
+            headGroup.position.set(0, 0.72 * t.scale, 1.45 * t.scale);
+          } else {
+            headGroup.position.set(0, 1.98 * t.scale, 1.15 * t.scale);
+          }
+
+          const skull = new THREE.Mesh(this.assets.geo.box, mat);
+          if (t.name === 'Cayman Alligator') {
+            skull.scale.set(0.62 * t.scale, 0.28 * t.scale, 1.25 * t.scale);
+          } else {
+            skull.scale.set(0.58 * t.scale, 0.42 * t.scale, 0.96 * t.scale);
+          }
+          skull.castShadow = true;
+          headGroup.add(skull);
+
+          const jaw = new THREE.Mesh(this.assets.geo.box, mat);
+          jaw.scale.set(0.48 * t.scale, 0.16 * t.scale, 0.82 * t.scale);
+          jaw.position.set(0, -0.24 * t.scale, 0.04 * t.scale);
+          headGroup.add(jaw);
+
+          const isNightRaptor = this.levelNum === 5 || t.isBoss;
+          const pupilMat = new THREE.MeshStandardMaterial({
+            color: t.isBoss ? 0xffaa00 : (isNightRaptor ? 0xff4500 : 0x111111),
+            emissive: t.isBoss ? 0xff8800 : (isNightRaptor ? 0xff3300 : 0x000000),
+            emissiveIntensity: t.isBoss ? 2.2 : (isNightRaptor ? 1.8 : 1.0),
+            roughness: 0.1
+          });
+          const eyeMatToUse = isNightRaptor ? pupilMat : eyeWhiteMat;
+          [-1, 1].forEach((side) => {
+            const eye = new THREE.Mesh(this.assets.geo.sphere, eyeMatToUse);
+            eye.scale.set(0.13 * t.scale, 0.13 * t.scale, 0.13 * t.scale);
+            eye.position.set(side * 0.26 * t.scale, 0.1 * t.scale, 0.2 * t.scale);
+            headGroup.add(eye);
+
+            const pupil = new THREE.Mesh(this.assets.geo.sphere, pupilMat);
+            pupil.scale.set(0.06 * t.scale, 0.1 * t.scale, 0.06 * t.scale);
+            pupil.position.set(side * 0.29 * t.scale, 0.1 * t.scale, 0.24 * t.scale);
+            headGroup.add(pupil);
+          });
+
+          if (t.name === 'Woolly Mammoth') {
+            const trunk = new THREE.Mesh(this.assets.geo.cyl, mat);
+            trunk.scale.set(0.22 * t.scale, 1.25 * t.scale, 0.22 * t.scale);
+            trunk.rotation.x = Math.PI / 6;
+            trunk.position.set(0, -0.45 * t.scale, 0.62 * t.scale);
+            headGroup.add(trunk);
+
+            [-0.26, 0.26].forEach((tx) => {
+              const tusk = new THREE.Mesh(this.assets.geo.cone, toothMat);
+              tusk.scale.set(0.12 * t.scale, 1.1 * t.scale, 0.12 * t.scale);
+              tusk.rotation.x = Math.PI / 2.6;
+              tusk.position.set(tx * t.scale, -0.25 * t.scale, 0.72 * t.scale);
+              headGroup.add(tusk);
+            });
+          } else if (t.name === 'Saber-tooth Tiger') {
+            [-0.16, 0.16].forEach((fx) => {
+              const fang = new THREE.Mesh(this.assets.geo.cone, toothMat);
+              fang.scale.set(0.08 * t.scale, 0.42 * t.scale, 0.08 * t.scale);
+              fang.rotation.x = Math.PI;
+              fang.position.set(fx * t.scale, -0.32 * t.scale, 0.42 * t.scale);
+              headGroup.add(fang);
+            });
+          } else if (t.name === 'Triceratops') {
+            const frill = new THREE.Mesh(this.assets.geo.cyl, mat);
+            frill.scale.set(1.32 * t.scale, 0.14 * t.scale, 1.2 * t.scale);
+            frill.rotation.x = Math.PI / 2.4;
+            frill.position.set(0, 0.26 * t.scale, -0.35 * t.scale);
+            headGroup.add(frill);
+            [-0.22, 0.22].forEach((hx) => {
+              const horn = new THREE.Mesh(this.assets.geo.cone, toothMat);
+              horn.scale.set(0.11 * t.scale, 0.72 * t.scale, 0.11 * t.scale);
+              horn.rotation.x = Math.PI / 2.2;
+              horn.position.set(hx * t.scale, 0.2 * t.scale, 0.56 * t.scale);
+              headGroup.add(horn);
+            });
+          } else {
+            if (t.name === 'Dilophosaurus') {
+              [-0.14, 0.14].forEach((cx) => {
+                const crest = new THREE.Mesh(this.assets.geo.box, mat);
+                crest.scale.set(0.06 * t.scale, 0.28 * t.scale, 0.65 * t.scale);
+                crest.position.set(cx * t.scale, 0.28 * t.scale, 0.05 * t.scale);
+                headGroup.add(crest);
+              });
+            }
+            for (let k = -1; k <= 1; k++) {
+              const tooth = new THREE.Mesh(this.assets.geo.cone, toothMat);
+              tooth.scale.set(0.06 * t.scale, 0.16 * t.scale, 0.06 * t.scale);
+              tooth.rotation.x = Math.PI;
+              tooth.position.set(k * 0.15 * t.scale, -0.22 * t.scale, 0.36 * t.scale);
+              headGroup.add(tooth);
+            }
+          }
+          dino.add(headGroup);
+
+          const tailGroup = new THREE.Group();
+          tailGroup.position.set(0, (t.name === 'Cayman Alligator' ? 0.65 : 1.25) * t.scale, -0.9 * t.scale);
+          const tailBase = new THREE.Mesh(this.assets.geo.cone, mat);
+          tailBase.scale.set(0.55 * t.scale, 1.25 * t.scale, 0.55 * t.scale);
+          tailBase.rotation.x = -Math.PI / 2;
+          tailBase.position.z = -0.55 * t.scale;
+          tailGroup.add(tailBase);
+          const tailTip = new THREE.Mesh(this.assets.geo.cone, mat);
+          tailTip.scale.set(0.26 * t.scale, 1.15 * t.scale, 0.26 * t.scale);
+          tailTip.rotation.x = -Math.PI / 2;
+          tailTip.position.z = -1.45 * t.scale;
+          tailGroup.add(tailTip);
+          if (t.name === 'Ankylosaurus') {
+            const club = new THREE.Mesh(this.assets.geo.sphere, mat);
+            club.scale.set(0.55 * t.scale, 0.45 * t.scale, 0.6 * t.scale);
+            club.position.z = -1.9 * t.scale;
+            tailGroup.add(club);
+          }
+          dino.add(tailGroup);
+
+          const legs = [];
+          const legPositions = t.biped
+            ? [[-0.34, 0.55, 0], [0.34, 0.55, 0]]
+            : [[-0.38, 0.55, 0.58], [0.38, 0.55, 0.58], [-0.38, 0.55, -0.58], [0.38, 0.55, -0.58]];
+          legPositions.forEach(([lx, ly, lz]) => {
+            const leg = new THREE.Group();
+            leg.position.set(lx * t.scale, ly * t.scale, lz * t.scale);
+            const thigh = new THREE.Mesh(this.assets.geo.cyl, mat);
+            thigh.scale.set(0.28 * t.scale, 0.95 * t.scale, 0.32 * t.scale);
+            thigh.castShadow = true;
+            leg.add(thigh);
+            const foot = new THREE.Mesh(this.assets.geo.box, mat);
+            foot.scale.set(0.26 * t.scale, 0.14 * t.scale, 0.38 * t.scale);
+            foot.position.set(0, -0.45 * t.scale, 0.08 * t.scale);
+            leg.add(foot);
+            dino.add(leg);
+            legs.push(leg);
+          });
+
+          const angle = typeof t.pairId === 'number'
+            ? (t.pairId * Math.PI) + 0.6
+            : (i / types.length) * Math.PI * 2;
+          let dist = t.isBoss ? 12 : 24 + (i % 2) * 12;
+          if (typeof t.pairId === 'number') dist = 24;
+          let x = t.isBoss ? 0 : Math.cos(angle) * dist + (t.pairOffset || 0);
+          let z = t.isBoss ? 0 : Math.sin(angle) * dist + (t.pairOffset || 0);
+          if (t.name === 'Cayman Alligator' && this.zoneManager.waterPools.length > 0) {
+            const pool = this.zoneManager.waterPools[i % this.zoneManager.waterPools.length];
+            x = pool.x + (Math.random() - 0.5) * 4;
+            z = pool.z + (Math.random() - 0.5) * 4;
+          }
+          dino.position.set(x, this.zoneManager.getTerrainHeight(x, z), z);
+          this.levelGroup.add(dino);
+
+          this.dinosaurs.push({
+            mesh: dino,
+            type: t,
+            legs,
+            tailGroup,
+            pupilMat,
+            headGroup,
+            patrolAngle: angle,
+            homeX: x,
+            homeZ: z,
+            state: 'patrol',
+            stepTimer: Math.random()
+          });
+        }
+      }
+
+      update(dt, playerPos) {
+        let maxAlert = 0;
+        const inBush = this.zoneManager.isPlayerInBush(playerPos.x, playerPos.z);
+        const isStandingStill = Math.hypot(GAME_STATE.moveX, GAME_STATE.moveY) < 0.05;
+        let stealthMult = GAME_STATE.isHiding ? (inBush ? 0.25 : 0.45) : 1.0;
+
+        if (GAME_STATE.makingSplashNoise) {
+          stealthMult *= 1.55;
+        }
+
+        if (this.levelNum === 5 && GAME_STATE.flashlightOn) {
+          stealthMult *= 2.2;
+        }
+
+        this.dinosaurs.forEach((d, idx) => {
+          const distToPlayer = Math.hypot(playerPos.x - d.mesh.position.x, playerPos.z - d.mesh.position.z);
+          const occluded = this.zoneManager.isOccludedByObject(
+            d.mesh.position.x, d.mesh.position.z, playerPos.x, playerPos.z
+          );
+          const hiddenBehindObject = occluded && isStandingStill;
+          const effectiveDetect = d.type.detect * stealthMult;
+
+          if (GAME_STATE.activeDecoy && Math.hypot(GAME_STATE.activeDecoy.x - d.mesh.position.x, GAME_STATE.activeDecoy.z - d.mesh.position.z) < 48) {
+            d.state = 'investigate';
+          } else if (!hiddenBehindObject && distToPlayer < effectiveDetect) {
+            d.state = 'chase';
+            maxAlert = 2;
+          } else if (!hiddenBehindObject && distToPlayer < effectiveDetect * 1.4) {
+            if (maxAlert < 1) maxAlert = 1;
+            if (d.state === 'chase' || d.state === 'investigate') d.state = 'patrol';
+          } else {
+            d.state = 'patrol';
+          }
+
+          if (this.levelNum === 5) {
+            d.pupilMat.emissive.setHex(d.state === 'chase' ? 0xff0000 : 0xff5500);
+          } else if (d.type.isBoss) {
+            d.pupilMat.emissive.setHex(d.state === 'chase' ? 0xff0000 : (d.state === 'investigate' ? 0x4cc9f0 : 0xffaa00));
+          } else {
+            d.pupilMat.emissive.setHex(d.state === 'chase' ? 0xff2200 : 0x000000);
+          }
+          d.headGroup.rotation.x = THREE.MathUtils.lerp(d.headGroup.rotation.x, d.state === 'chase' ? 0.18 : 0, dt * 6);
+
+          let tx, tz, spd;
+          if (d.state === 'investigate' && GAME_STATE.activeDecoy) {
+            tx = GAME_STATE.activeDecoy.x;
+            tz = GAME_STATE.activeDecoy.z;
+            const distDecoy = Math.hypot(tx - d.mesh.position.x, tz - d.mesh.position.z);
+            spd = distDecoy > 2.5 ? d.type.speed * 0.9 : 0.2;
+          } else if (d.state === 'chase') {
+            tx = playerPos.x;
+            tz = playerPos.z;
+            spd = d.type.speed;
+          } else {
+            d.patrolAngle += dt * (d.type.isBoss ? 0.55 : 0.35);
+            const patrolRadius = d.type.isBoss ? 14 : 10;
+            tx = d.homeX + Math.cos(d.patrolAngle) * patrolRadius;
+            tz = d.homeZ + Math.sin(d.patrolAngle) * patrolRadius;
+            spd = d.type.speed * (d.type.isBoss ? 0.65 : 0.45);
+          }
+
+          const angle = Math.atan2(tx - d.mesh.position.x, tz - d.mesh.position.z);
+          d.mesh.position.x = THREE.MathUtils.clamp(d.mesh.position.x + Math.sin(angle) * spd * dt, -78, 78);
+          d.mesh.position.z = THREE.MathUtils.clamp(d.mesh.position.z + Math.cos(angle) * spd * dt, -78, 78);
+          d.mesh.position.y = this.zoneManager.getTerrainHeight(d.mesh.position.x, d.mesh.position.z);
+          d.mesh.rotation.y = angle;
+
+          const stride = performance.now() * 0.008 * (d.state === 'chase' ? 1.6 : 1.0) + idx;
+          d.legs.forEach((leg, li) => {
+            leg.rotation.x = Math.sin(stride + (li % 2 === 0 ? 0 : Math.PI)) * 0.55;
+          });
+          if (d.tailGroup) {
+            d.tailGroup.rotation.y = Math.sin(stride * 0.8) * 0.18;
+          }
+
+          d.stepTimer += dt * (d.state === 'chase' ? 3.2 : 1.8);
+          if (d.stepTimer >= 1) {
+            d.stepTimer -= 1;
+            if (distToPlayer < 45) {
+              const proximity = Math.max(0, 1 - distToPlayer / 45);
+              const vol = Math.pow(proximity, 1.5) * Math.min(1.0, 0.45 + d.type.scale * 0.22);
+              if (vol > 0.02) {
+                SoundFX.play('dinoStep', vol);
+              }
+            }
+          }
+
+          const hitRadius = d.type.isBoss ? 3.1 : 2.2;
+          if (distToPlayer < hitRadius) {
+            GAME_STATE.health = Math.max(0, GAME_STATE.health - d.type.damage * dt);
+          }
+        });
+
+        if (GAME_STATE.health <= 0) {
+          GAME_STATE.lives -= 1;
+          if (GAME_STATE.lives > 0) {
+            GAME_STATE.health = 100;
+            GAME_STATE.warmth = 100;
+            GAME_STATE.isDigging = false;
+            GAME_STATE.digProgress = 0;
+            GAME_STATE.alertLevel = 0;
+            if (worldEngine) {
+              worldEngine.player.reset();
+              worldEngine.dinoAI.reset();
+            }
+            saveGameState();
+          } else {
+            GAME_STATE.isGameOver = true;
+          }
+        }
+        GAME_STATE.alertLevel = maxAlert;
+      }
+
+      reset() {
+        this.dinosaurs.forEach((d, i) => {
+          const angle = typeof d.type.pairId === 'number'
+            ? (d.type.pairId * Math.PI) + 0.6
+            : (i / this.dinosaurs.length) * Math.PI * 2;
+          const dist = typeof d.type.pairId === 'number' ? 24 : 24 + (i % 2) * 12;
+          const x = d.type.isBoss ? 0 : Math.cos(angle) * dist + (d.type.pairOffset || 0);
+          const z = d.type.isBoss ? 0 : Math.sin(angle) * dist + (d.type.pairOffset || 0);
+          d.homeX = x;
+          d.homeZ = z;
+          d.patrolAngle = angle;
+          d.state = 'patrol';
+          d.pupilMat.emissive.setHex(d.type.isBoss ? 0xffaa00 : (this.levelNum === 5 ? 0xff5500 : 0x000000));
+          d.headGroup.rotation.x = 0;
+          d.mesh.position.set(x, this.zoneManager.getTerrainHeight(x, z), z);
+        });
+      }
+    }
+
+    class WorldEngine {
+      constructor() {
+        this.clock = new THREE.Clock();
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color(0x4cc9f0);
+        this.scene.fog = new THREE.FogExp2(0x4cc9f0, 0.012);
+
+        this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 250);
+
+        const canvas = document.getElementById('three-canvas');
+        this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.renderer.outputEncoding = THREE.sRGBEncoding;
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.1;
+
+        this.initLights();
+        this.buildSkyDome();
+
+        this.assets = new AssetManager();
+        this.levelGroup = new THREE.Group();
+        this.scene.add(this.levelGroup);
+
+        this.buildDustMotes();
+        this.loadLevel(1);
+
+        window.addEventListener('resize', () => {
+          this.camera.aspect = window.innerWidth / window.innerHeight;
+          this.camera.updateProjectionMatrix();
+          this.renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+      }
+
+      throwDecoy() {
+        if (GAME_STATE.decoyCooldown > 0 || !this.player) return;
+        SoundFX.play('decoy');
+
+        if (GAME_STATE.activeDecoy && GAME_STATE.activeDecoy.mesh) {
+          this.levelGroup.remove(GAME_STATE.activeDecoy.mesh);
+        }
+
+        const px = this.player.group.position.x;
+        const pz = this.player.group.position.z;
+        const forwardX = -Math.sin(GAME_STATE.camYaw);
+        const forwardZ = -Math.cos(GAME_STATE.camYaw);
+        const tx = THREE.MathUtils.clamp(px + forwardX * 15, -70, 70);
+        const tz = THREE.MathUtils.clamp(pz + forwardZ * 15, -70, 70);
+        const ty = this.zoneManager.getTerrainHeight(tx, tz);
+
+        const flareGroup = new THREE.Group();
+        const flareCore = new THREE.Mesh(
+          this.assets.geo.sphere,
+          new THREE.MeshBasicMaterial({ color: 0x4cc9f0 })
+        );
+        flareCore.scale.set(0.45, 0.45, 0.45);
+        flareGroup.add(flareCore);
+
+        const flareLight = new THREE.PointLight(0x4cc9f0, 2.5, 18);
+        flareLight.position.y = 0.6;
+        flareGroup.add(flareLight);
+
+        flareGroup.position.set(tx, ty + 0.35, tz);
+        this.levelGroup.add(flareGroup);
+
+        GAME_STATE.activeDecoy = { x: tx, z: tz, timer: 6.5, mesh: flareGroup, light: flareLight };
+        GAME_STATE.decoyCooldown = 8.0;
+      }
+
+      loadLevel(levelNum) {
+        const cfg = LEVEL_CONFIGS[levelNum] || LEVEL_CONFIGS[1];
+        GAME_STATE.currentLevel = levelNum;
+        GAME_STATE.warmth = 100;
+        GAME_STATE.isWarming = false;
+        GAME_STATE.isFreezing = false;
+        GAME_STATE.onIce = false;
+        GAME_STATE.bones = JSON.parse(JSON.stringify(cfg.bones));
+        GAME_STATE.isDigging = false;
+        GAME_STATE.digProgress = 0;
+        GAME_STATE.nearestBone = null;
+        GAME_STATE.tremorActive = false;
+        GAME_STATE.tremorWarning = false;
+        GAME_STATE.tremorTimer = 0;
+        GAME_STATE.activeDecoy = null;
+        GAME_STATE.decoyCooldown = 0;
+
+        while (this.levelGroup.children.length > 0) {
+          this.levelGroup.remove(this.levelGroup.children[0]);
+        }
+
+        this.scene.background.setHex(cfg.fogColor);
+        this.scene.fog = new THREE.FogExp2(cfg.fogColor, cfg.fogDensity);
+        if (this.skyMat) {
+          this.skyMat.uniforms.topColor.value.setHex(cfg.skyTop);
+          this.skyMat.uniforms.bottomColor.value.setHex(cfg.skyBottom);
+        }
+        if (this.dust) {
+          this.dust.material.color.setHex(cfg.dustColor);
+          this.dust.material.size = cfg.dustSize;
+          this.dust.material.opacity = cfg.dustOpacity;
+        }
+
+        if (this.hemiLight && this.sunLight) {
+          if (levelNum === 5) {
+            this.hemiLight.intensity = 0.05;
+            this.sunLight.intensity = 0.12;
+            this.sunLight.color.setHex(0x5b7cff);
+          } else if (levelNum === 6) {
+            this.hemiLight.intensity = 0.45;
+            this.sunLight.intensity = 1.1;
+            this.sunLight.color.setHex(0xffb703);
+          } else {
+            this.hemiLight.intensity = 0.65;
+            this.sunLight.intensity = 1.45;
+            this.sunLight.color.setHex(0xfff1d6);
+          }
+        }
+
+        this.zoneManager = new ZoneManager(this.scene, this.levelGroup, this.assets, levelNum);
+        this.buildTerrain(levelNum);
+
+        if (!this.player) {
+          this.player = new PlayerController(this.scene, this.assets, this.zoneManager);
+        } else {
+          this.player.zoneManager = this.zoneManager;
+        }
+        this.player.reset();
+
+        this.digManager = new DigManager(this.levelGroup, this.assets, this.zoneManager);
+        this.dinoAI = new DinoAI(this.levelGroup, this.assets, this.zoneManager, levelNum);
+      }
+
+      initLights() {
+        this.hemiLight = new THREE.HemisphereLight(0xdff0ff, 0x4f4432, 0.65);
+        this.scene.add(this.hemiLight);
+
+        this.sunLight = new THREE.DirectionalLight(0xfff1d6, 1.45);
+        this.sunLight.position.set(45, 70, 35);
+        this.sunLight.castShadow = true;
+        this.sunLight.shadow.mapSize.width = 2048;
+        this.sunLight.shadow.mapSize.height = 2048;
+        this.sunLight.shadow.camera.near = 10;
+        this.sunLight.shadow.camera.far = 180;
+        const d = 75;
+        this.sunLight.shadow.camera.left = -d;
+        this.sunLight.shadow.camera.right = d;
+        this.sunLight.shadow.camera.top = d;
+        this.sunLight.shadow.camera.bottom = -d;
+        this.sunLight.shadow.bias = -0.0005;
+        this.scene.add(this.sunLight);
+
+        this.flashlight = new THREE.SpotLight(0xfff5d6, 0, 40, Math.PI / 5.5, 0.45, 1.2);
+        this.flashlightTarget = new THREE.Object3D();
+        this.scene.add(this.flashlight);
+        this.scene.add(this.flashlightTarget);
+        this.flashlight.target = this.flashlightTarget;
+      }
+
+      buildSkyDome() {
+        const skyGeo = new THREE.SphereGeometry(200, 24, 16);
+        this.skyMat = new THREE.ShaderMaterial({
+          side: THREE.BackSide,
+          depthWrite: false,
+          uniforms: {
+            topColor: { value: new THREE.Color(0x0077ff) },
+            bottomColor: { value: new THREE.Color(0x80e5ff) }
+          },
+          vertexShader: `
+            varying vec3 vWorldPosition;
+            void main() {
+              vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+              vWorldPosition = worldPosition.xyz;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform vec3 topColor;
+            uniform vec3 bottomColor;
+            varying vec3 vWorldPosition;
+            void main() {
+              float h = normalize(vWorldPosition).y;
+              gl_FragColor = vec4(mix(bottomColor, topColor, max(h, 0.0)), 1.0);
+            }
+          `
+        });
+        this.scene.add(new THREE.Mesh(skyGeo, this.skyMat));
+      }
+
+      buildDustMotes() {
+        const count = 260;
+        const geo = new THREE.BufferGeometry();
+        const pos = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+          pos[i * 3] = (Math.random() - 0.5) * 90;
+          pos[i * 3 + 1] = 1 + Math.random() * 11;
+          pos[i * 3 + 2] = (Math.random() - 0.5) * 90;
+        }
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        const mat = new THREE.PointsMaterial({ color: 0xfff3d1, size: 0.16, transparent: true, opacity: 0.55 });
+        this.dust = new THREE.Points(geo, mat);
+        this.scene.add(this.dust);
+      }
+
+      buildTerrain(levelNum) {
+        const geo = new THREE.PlaneGeometry(180, 180, 64, 64);
+        geo.rotateX(-Math.PI / 2);
+        const pos = geo.attributes.position;
+        const colors = [];
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const z = pos.getZ(i);
+          const h = this.zoneManager.getTerrainHeight(x, z);
+          pos.setY(i, h);
+          const n = (Math.sin(x * 0.2) + Math.cos(z * 0.2)) * 0.08;
+          if (levelNum === 2) {
+            colors.push(0.18 + n, 0.36 + n, 0.22 + n);
+          } else if (levelNum === 3) {
+            const ash = 0.14 + Math.abs(n) * 0.7;
+            colors.push(ash, ash, ash * 1.04);
+          } else if (levelNum === 4) {
+            const snowTint = 0.88 + Math.min(0.12, h * 0.02);
+            colors.push(snowTint * 0.94, snowTint * 0.97, 1.0);
+          } else if (levelNum === 5) {
+            const dist = Math.hypot(x, z);
+            if (dist > 38) {
+              colors.push(0.55 + n, 0.18 + n * 0.4, 0.14 + n * 0.3);
+            } else {
+              colors.push(0.08 + n * 0.4, 0.22 + n * 0.5, 0.12 + n * 0.4);
+            }
+          } else if (levelNum === 6) {
+            const dist = Math.hypot(x, z);
+            if (dist > 32) {
+              colors.push(0.35 + n * 0.5, 0.22 + n * 0.3, 0.16 + n * 0.2);
+            } else {
+              colors.push(0.24 + n * 0.4, 0.16 + n * 0.3, 0.12 + n * 0.2);
+            }
+          } else {
+            colors.push(0.32 + n, 0.68 + n, 0.22 + n);
+          }
+        }
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        geo.computeVertexNormals();
+        let terrainMat = this.assets.mat.terrain;
+        if (levelNum === 3 || levelNum === 6) terrainMat = this.assets.mat.ashTerrain;
+        if (levelNum === 4) terrainMat = this.assets.mat.snowTerrain;
+        const ground = new THREE.Mesh(geo, terrainMat);
+        ground.receiveShadow = true;
+        this.levelGroup.add(ground);
+      }
+
+      update() {
+        const dt = Math.min(this.clock.getDelta(), 0.1);
+        const time = this.clock.elapsedTime;
+        if (GAME_STATE.currentLevel === 3 && this.assets && this.assets.mat.lava) {
+          this.assets.mat.lava.map.offset.y += dt * 0.55;
+          this.assets.mat.lava.emissiveIntensity = 1.45 + Math.sin(time * 3.2) * 0.35;
+        }
+        if (this.dust) {
+          this.dust.rotation.y = time * 0.015;
+          if (GAME_STATE.currentLevel === 3 || GAME_STATE.currentLevel === 4) {
+            const fallSpeed = GAME_STATE.currentLevel === 4 ? 2.4 : 1.6;
+            const pos = this.dust.geometry.attributes.position;
+            for (let i = 0; i < pos.count; i++) {
+              let y = pos.getY(i) - dt * fallSpeed;
+              if (y < 0.2) y = 12;
+              pos.setY(i, y);
+            }
+            pos.needsUpdate = true;
+          }
+        }
+
+        if (GAME_STATE.isPlaying && !GAME_STATE.isGameOver && !GAME_STATE.isVictory) {
+          if (GAME_STATE.decoyCooldown > 0) {
+            GAME_STATE.decoyCooldown = Math.max(0, GAME_STATE.decoyCooldown - dt);
+          }
+          if (GAME_STATE.activeDecoy) {
+            GAME_STATE.activeDecoy.timer -= dt;
+            GAME_STATE.activeDecoy.light.intensity = 2.0 + Math.sin(time * 12) * 0.8;
+            if (GAME_STATE.activeDecoy.timer <= 0) {
+              this.levelGroup.remove(GAME_STATE.activeDecoy.mesh);
+              GAME_STATE.activeDecoy = null;
+            }
+          }
+
+          if (GAME_STATE.currentLevel === 3) {
+            GAME_STATE.tremorTimer = (GAME_STATE.tremorTimer + dt) % 12;
+            const wasActive = GAME_STATE.tremorActive;
+            GAME_STATE.tremorWarning = GAME_STATE.tremorTimer >= 7.5 && GAME_STATE.tremorTimer < 9.5;
+            GAME_STATE.tremorActive = GAME_STATE.tremorTimer >= 9.5;
+            if (GAME_STATE.tremorActive && !wasActive) {
+              SoundFX.play('tremor');
+            }
+          } else {
+            GAME_STATE.tremorWarning = false;
+            GAME_STATE.tremorActive = false;
+          }
+
+          this.player.update(dt, time);
+          this.zoneManager.update(this.player.group.position, dt);
+          this.digManager.update(dt, time, this.player);
+          this.dinoAI.update(dt, this.player.group.position);
+        }
+
+        const camDist = 6.5;
+        const targetX = this.player.group.position.x;
+        const targetY = this.player.group.position.y + 1.8;
+        const targetZ = this.player.group.position.z;
+
+        let shakeX = 0, shakeY = 0;
+        if (GAME_STATE.tremorActive) {
+          shakeX = (Math.random() - 0.5) * 0.35;
+          shakeY = (Math.random() - 0.5) * 0.35;
+        }
+
+        this.camera.position.x = targetX + Math.sin(GAME_STATE.camYaw) * Math.cos(GAME_STATE.camPitch) * camDist + shakeX;
+        this.camera.position.y = targetY + Math.sin(GAME_STATE.camPitch) * camDist + shakeY;
+        this.camera.position.z = targetZ + Math.cos(GAME_STATE.camYaw) * Math.cos(GAME_STATE.camPitch) * camDist;
+        this.camera.lookAt(targetX, targetY, targetZ);
+
+        if (this.flashlight) {
+          if (GAME_STATE.currentLevel === 5 && GAME_STATE.flashlightOn) {
+            this.flashlight.intensity = 3.8;
+            this.flashlight.position.set(targetX, targetY + 0.15, targetZ);
+            const lookDirX = -Math.sin(GAME_STATE.camYaw) * Math.cos(GAME_STATE.camPitch);
+            const lookDirY = -Math.sin(GAME_STATE.camPitch) * 0.45;
+            const lookDirZ = -Math.cos(GAME_STATE.camYaw) * Math.cos(GAME_STATE.camPitch);
+            this.flashlightTarget.position.set(
+              targetX + lookDirX * 14,
+              targetY + lookDirY * 14,
+              targetZ + lookDirZ * 14
+            );
+          } else {
+            this.flashlight.intensity = 0;
+          }
+        }
+
+        this.renderer.render(this.scene, this.camera);
+      }
+
+      reset() {
+        this.player.reset();
+        this.digManager.reset();
+        this.dinoAI.reset();
+      }
+    }
+
+    let worldEngine;
+
+    function resetGame(levelNum = GAME_STATE.currentLevel) {
+      GAME_STATE.isPlaying = true;
+      GAME_STATE.isGameOver = false;
+      GAME_STATE.isVictory = false;
+      GAME_STATE.isHiding = false;
+      GAME_STATE.isDigging = false;
+      GAME_STATE.digProgress = 0;
+      GAME_STATE.health = 100;
+      GAME_STATE.warmth = 100;
+      GAME_STATE.lives = GAME_STATE.maxLives;
+      GAME_STATE.alertLevel = 0;
+      GAME_STATE.moveX = 0;
+      GAME_STATE.moveY = 0;
+      GAME_STATE.nearestBone = null;
+      if (worldEngine) worldEngine.loadLevel(levelNum);
+    }
+
+    // =========================================================================
+    // PHASER 3 HUD & ON-SCREEN CONTROLS
+    // =========================================================================
+    class HudScene extends Phaser.Scene {
+      constructor() {
+        super('HudScene');
+      }
+
+      create() {
+        this.input.addPointer(2);
+        const w = this.scale.width;
+        const h = this.scale.height;
+
+        this.titleText = this.add.text(12, 10, 'DINO DIG', {
+          fontSize: '18px',
+          fontStyle: 'bold',
+          color: '#ffd166',
+          backgroundColor: 'rgba(26,22,18,0.72)',
+          padding: { x: 8, y: 4 }
+        }).setOrigin(0, 0);
+
+        this.zoneText = this.add.text(12, 42, 'ZONE: Base Camp', {
+          fontSize: '12px',
+          fontStyle: 'bold',
+          color: '#ffffff',
+          backgroundColor: 'rgba(26,22,18,0.68)',
+          padding: { x: 8, y: 3 }
+        }).setOrigin(0, 0);
+
+        this.clueText = this.add.text(w / 2, 10, 'CLUE: Track nearest fossil...', {
+          fontSize: '12px',
+          fontStyle: 'bold',
+          color: '#ffd166',
+          backgroundColor: 'rgba(26,22,18,0.72)',
+          padding: { x: 10, y: 5 }
+        }).setOrigin(0.5, 0);
+
+        this.alertBanner = this.add.text(w / 2, 42, '', {
+          fontSize: '13px',
+          fontStyle: 'bold',
+          color: '#ff6b2b',
+          backgroundColor: 'rgba(26,22,18,0.82)',
+          padding: { x: 10, y: 4 }
+        }).setOrigin(0.5, 0).setVisible(false);
+
+        this.statusText = this.add.text(w - 12, 10, 'SAFE', {
+          fontSize: '15px',
+          fontStyle: 'bold',
+          color: '#80ed99'
+        }).setOrigin(1, 0);
+
+        this.livesText = this.add.text(w - 140, 24, '🦖🦖🦖', {
+          fontSize: '24px'
+        }).setOrigin(1, 0);
+
+        this.healthBarBg = this.add.graphics();
+        this.healthBar = this.add.graphics();
+        this.warmthBarBg = this.add.graphics();
+        this.warmthBar = this.add.graphics();
+
+        this.btnSettings = this.add.text(w - 12, 54, '⚙ SETTINGS ▾', {
+          fontSize: '12px',
+          fontStyle: 'bold',
+          color: '#ffd166',
+          backgroundColor: 'rgba(26,22,18,0.8)',
+          padding: { x: 9, y: 5 }
+        }).setOrigin(1, 0).setInteractive();
+
+        this.settingsOpen = false;
+        this.settingsDropdown = this.add.container(0, 0).setVisible(false);
+        this.levelPopup = this.add.container(0, 0).setVisible(false);
+        this.buildSettingsDropdown();
+
+        this.btnSettings.on('pointerdown', () => {
+          SoundFX.play('click');
+          this.settingsOpen = !this.settingsOpen;
+          this.settingsDropdown.setVisible(this.settingsOpen);
+          this.btnSettings.setText(this.settingsOpen ? '⚙ SETTINGS ▴' : '⚙ SETTINGS ▾');
+        });
+
+        this.digPrompt = this.add.text(w / 2, h * 0.22, '', {
+          fontSize: '15px',
+          fontStyle: 'bold',
+          color: '#ffd166',
+          backgroundColor: 'rgba(0,0,0,0.65)',
+          padding: { x: 10, y: 6 }
+        }).setOrigin(0.5).setVisible(false);
+
+        this.joyBase = this.add.circle(86, h - 82, 46, 0xffffff, 0.18).setStrokeStyle(2, 0xffffff, 0.4);
+        this.joyThumb = this.add.circle(86, h - 82, 22, 0xffd166, 0.8);
+        this.joyPointerId = null;
+
+        this.btnDig = this.add.circle(w - 66, h - 92, 34, 0xe09f3e, 0.85).setStrokeStyle(2, 0xffffff, 0.8).setInteractive();
+        this.btnDigTxt = this.add.text(w - 66, h - 92, 'DIG', { fontSize: '13px', fontStyle: 'bold', color: '#1a1612' }).setOrigin(0.5);
+        this.btnDigDown = false;
+
+        this.btnHide = this.add.circle(w - 144, h - 66, 30, 0x3a5a40, 0.85).setStrokeStyle(2, 0xffffff, 0.8).setInteractive();
+        this.btnHideTxt = this.add.text(w - 144, h - 66, 'HIDE', { fontSize: '12px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5);
+
+        this.btnLight = this.add.circle(w - 144, h - 134, 26, 0xffd166, 0.9).setStrokeStyle(2, 0xffffff, 0.8).setInteractive();
+        this.btnLightTxt = this.add.text(w - 144, h - 134, 'LIGHT', { fontSize: '11px', fontStyle: 'bold', color: '#1a1612' }).setOrigin(0.5);
+
+        this.btnDecoy = this.add.circle(w - 144, h - 134, 28, 0x4cc9f0, 0.9).setStrokeStyle(2, 0xffffff, 0.85).setInteractive();
+        this.btnDecoyTxt = this.add.text(w - 144, h - 134, 'DECOY', { fontSize: '11px', fontStyle: 'bold', color: '#1a1612' }).setOrigin(0.5);
+
+        this.btnDig.on('pointerdown', () => {
+          this.btnDigDown = true;
+          if (GAME_STATE.nearestBone) GAME_STATE.isDigging = true;
+        });
+        this.btnDig.on('pointerup', () => { this.btnDigDown = false; GAME_STATE.isDigging = false; });
+        this.btnDig.on('pointerout', () => { this.btnDigDown = false; GAME_STATE.isDigging = false; });
+
+        this.btnHide.on('pointerdown', () => {
+          GAME_STATE.isHiding = !GAME_STATE.isHiding;
+          this.btnHide.setFillStyle(GAME_STATE.isHiding ? 0x588157 : 0x3a5a40, 0.95);
+        });
+
+        this.btnLight.on('pointerdown', () => {
+          SoundFX.play('click');
+          GAME_STATE.flashlightOn = !GAME_STATE.flashlightOn;
+        });
+
+        this.btnDecoy.on('pointerdown', () => {
+          if (worldEngine) worldEngine.throwDecoy();
+        });
+
+        this.lookPointerId = null;
+        this.lastLookX = 0;
+        this.lastLookY = 0;
+
+        this.input.on('pointerdown', (p, currentlyOver) => {
+          if (!GAME_STATE.isPlaying) return;
+          if (currentlyOver && currentlyOver.length > 0) return;
+          if (p.x < this.scale.width * 0.4 && p.y > this.scale.height * 0.45 && this.joyPointerId === null) {
+            this.joyPointerId = p.id;
+            this.updateJoystick(p);
+          } else if (this.lookPointerId === null) {
+            this.lookPointerId = p.id;
+            this.lastLookX = p.x;
+            this.lastLookY = p.y;
+          }
+        });
+
+        this.input.on('pointermove', (p) => {
+          if (!GAME_STATE.isPlaying) return;
+          if (p.id === this.joyPointerId) {
+            this.updateJoystick(p);
+          } else if (p.id === this.lookPointerId) {
+            const dx = p.x - this.lastLookX;
+            const dy = p.y - this.lastLookY;
+            this.lastLookX = p.x;
+            this.lastLookY = p.y;
+            const sens = GAME_STATE.settings.sensitivity;
+            GAME_STATE.camYaw -= dx * 0.006 * sens;
+            GAME_STATE.camPitch = Phaser.Math.Clamp(GAME_STATE.camPitch + dy * 0.005 * sens, 0.08, 1.15);
+          }
+        });
+
+        const releasePointer = (p) => {
+          if (p.id === this.joyPointerId) {
+            this.joyPointerId = null;
+            this.joyThumb.setPosition(this.joyBase.x, this.joyBase.y);
+            GAME_STATE.moveX = 0;
+            GAME_STATE.moveY = 0;
+          }
+          if (p.id === this.lookPointerId) {
+            this.lookPointerId = null;
+          }
+        };
+        this.input.on('pointerup', releasePointer);
+        this.input.on('pointerupoutside', releasePointer);
+
+        this.cursors = this.input.keyboard.addKeys('W,A,S,D,E,C,F,Q');
+
+        this.overlay = this.add.container(0, 0);
+        this.showOverlay('DINO DIG', 'Find all 5 dinosaur bones.\nHide in bushes or crouch from dinosaurs!', 'START DIGGING');
+
+        this.scale.on('resize', this.handleResize, this);
+        this.handleResize({ width: w, height: h });
+      }
+
+      updateJoystick(p) {
+        const dx = p.x - this.joyBase.x;
+        const dy = p.y - this.joyBase.y;
+        const dist = Math.min(Math.hypot(dx, dy), 42);
+        const angle = Math.atan2(dy, dx);
+        this.joyThumb.setPosition(
+          this.joyBase.x + Math.cos(angle) * dist,
+          this.joyBase.y + Math.sin(angle) * dist
+        );
+        const sens = GAME_STATE.settings.sensitivity;
+        GAME_STATE.moveX = Phaser.Math.Clamp(((Math.cos(angle) * dist) / 42) * sens, -1, 1);
+        GAME_STATE.moveY = Phaser.Math.Clamp(((Math.sin(angle) * dist) / 42) * sens, -1, 1);
+      }
+
+      buildSettingsDropdown() {
+        const w = this.scale.width;
+        const panelW = 210;
+        const panelX = w - panelW - 12;
+        const panelY = 86;
+
+        this.settingsDropdown.removeAll(true);
+        const bg = this.add.graphics();
+        bg.fillStyle(0x1a1612, 0.92).fillRoundedRect(panelX, panelY, panelW, 178, 10);
+        bg.lineStyle(1.5, 0xffd166, 0.6).strokeRoundedRect(panelX, panelY, panelW, 178, 10);
+
+        const autoBtn = this.add.text(panelX + 12, panelY + 14, `Auto-Save: ${GAME_STATE.settings.autoSave ? 'ON' : 'OFF'}`, {
+          fontSize: '13px', fontStyle: 'bold', color: GAME_STATE.settings.autoSave ? '#80ed99' : '#ef233c',
+          backgroundColor: 'rgba(255,255,255,0.08)', padding: { x: 8, y: 6 }
+        }).setInteractive();
+        autoBtn.on('pointerdown', () => {
+          SoundFX.play('click');
+          GAME_STATE.settings.autoSave = !GAME_STATE.settings.autoSave;
+          autoBtn.setText(`Auto-Save: ${GAME_STATE.settings.autoSave ? 'ON' : 'OFF'}`);
+          autoBtn.setColor(GAME_STATE.settings.autoSave ? '#80ed99' : '#ef233c');
+          saveGameState();
+        });
+
+        const soundBtn = this.add.text(panelX + 12, panelY + 52, `Sound FX: ${GAME_STATE.settings.soundEnabled ? 'ON' : 'OFF'}`, {
+          fontSize: '13px', fontStyle: 'bold', color: GAME_STATE.settings.soundEnabled ? '#80ed99' : '#ef233c',
+          backgroundColor: 'rgba(255,255,255,0.08)', padding: { x: 8, y: 6 }
+        }).setInteractive();
+        soundBtn.on('pointerdown', () => {
+          GAME_STATE.settings.soundEnabled = !GAME_STATE.settings.soundEnabled;
+          SoundFX.play('click');
+          soundBtn.setText(`Sound FX: ${GAME_STATE.settings.soundEnabled ? 'ON' : 'OFF'}`);
+          soundBtn.setColor(GAME_STATE.settings.soundEnabled ? '#80ed99' : '#ef233c');
+          saveGameState();
+        });
+
+        const sensLabel = this.add.text(panelX + 12, panelY + 94, `Sensitivity: ${GAME_STATE.settings.sensitivity.toFixed(2)}x`, {
+          fontSize: '13px', fontStyle: 'bold', color: '#ffffff'
+        });
+        const sensMinus = this.add.text(panelX + 146, panelY + 90, ' - ', {
+          fontSize: '14px', fontStyle: 'bold', color: '#1a1612', backgroundColor: '#ffd166', padding: { x: 4, y: 2 }
+        }).setInteractive();
+        const sensPlus = this.add.text(panelX + 176, panelY + 90, ' + ', {
+          fontSize: '14px', fontStyle: 'bold', color: '#1a1612', backgroundColor: '#ffd166', padding: { x: 4, y: 2 }
+        }).setInteractive();
+
+        sensMinus.on('pointerdown', () => {
+          SoundFX.play('click');
+          GAME_STATE.settings.sensitivity = Math.max(0.5, Number((GAME_STATE.settings.sensitivity - 0.25).toFixed(2)));
+          sensLabel.setText(`Sensitivity: ${GAME_STATE.settings.sensitivity.toFixed(2)}x`);
+          saveGameState();
+        });
+        sensPlus.on('pointerdown', () => {
+          SoundFX.play('click');
+          GAME_STATE.settings.sensitivity = Math.min(2.0, Number((GAME_STATE.settings.sensitivity + 0.25).toFixed(2)));
+          sensLabel.setText(`Sensitivity: ${GAME_STATE.settings.sensitivity.toFixed(2)}x`);
+          saveGameState();
+        });
+
+        const levelBtn = this.add.text(panelX + 12, panelY + 130, '🗺 LEVEL ACCESS', {
+          fontSize: '13px', fontStyle: 'bold', color: '#1a1612',
+          backgroundColor: '#ffd166', padding: { x: 16, y: 7 }
+        }).setInteractive();
+        levelBtn.on('pointerdown', () => {
+          SoundFX.play('click');
+          this.settingsOpen = false;
+          this.settingsDropdown.setVisible(false);
+          this.btnSettings.setText('⚙ SETTINGS ▾');
+          this.showLevelPopup();
+        });
+
+        this.settingsDropdown.add([bg, autoBtn, soundBtn, sensLabel, sensMinus, sensPlus, levelBtn]);
+      }
+
+      showLevelPopup() {
+        this.levelPopup.removeAll(true);
+        const w = this.scale.width;
+        const h = this.scale.height;
+        const backdrop = this.add.rectangle(w / 2, h / 2, w, h, 0x000000, 0.72).setInteractive();
+        const box = this.add.graphics();
+        box.fillStyle(0x1a1612, 0.96).fillRoundedRect(w / 2 - 150, h / 2 - 210, 300, 420, 14);
+        box.lineStyle(2, 0xffd166, 0.9).strokeRoundedRect(w / 2 - 150, h / 2 - 210, 300, 420, 14);
+
+        const title = this.add.text(w / 2, h / 2 - 184, 'SELECT LEVEL', {
+          fontSize: '20px', fontStyle: 'bold', color: '#ffd166'
+        }).setOrigin(0.5);
+
+        const levels = [
+          { num: 1, name: 'Level 1: Sunlit Valley' },
+          { num: 2, name: 'Level 2: Misty Amber Swamp' },
+          { num: 3, name: 'Level 3: Volcanic Canyon' },
+          { num: 4, name: 'Level 4: Frozen Glacier' },
+          { num: 5, name: 'Level 5: Midnight Jungle' },
+          { num: 6, name: 'Level 6: The Apex Nest (Boss)' }
+        ];
+
+        const items = [backdrop, box, title];
+        levels.forEach((lvl, idx) => {
+          const isUnlocked = lvl.num <= GAME_STATE.unlockedLevel;
+          const isCurrent = GAME_STATE.currentLevel === lvl.num;
+          const label = isUnlocked ? lvl.name : `🔒 ${lvl.name}`;
+          const btn = this.add.text(w / 2, h / 2 - 130 + idx * 44, label, {
+            fontSize: '13px',
+            fontStyle: 'bold',
+            color: !isUnlocked ? '#888888' : (isCurrent ? '#1a1612' : '#ffffff'),
+            backgroundColor: !isUnlocked ? 'rgba(255,255,255,0.05)' : (isCurrent ? '#80ed99' : 'rgba(255,255,255,0.12)'),
+            padding: { x: 14, y: 8 }
+          }).setOrigin(0.5);
+
+          if (isUnlocked) {
+            btn.setInteractive();
+            btn.on('pointerdown', () => {
+              SoundFX.play('click');
+              resetGame(lvl.num);
+              saveGameState();
+              this.levelPopup.setVisible(false);
+            });
+          }
+          items.push(btn);
+        });
+
+        const closeBtn = this.add.text(w / 2, h / 2 + 174, 'CLOSE', {
+          fontSize: '14px', fontStyle: 'bold', color: '#1a1612',
+          backgroundColor: '#ffd166', padding: { x: 18, y: 6 }
+        }).setOrigin(0.5).setInteractive();
+        closeBtn.on('pointerdown', () => {
+          SoundFX.play('click');
+          this.levelPopup.setVisible(false);
+        });
+        items.push(closeBtn);
+
+        this.levelPopup.add(items).setVisible(true);
+      }
+
+      showOverlay(title, desc, btnLabel, nextLevel = null) {
+        this.lastOverlayArgs = [title, desc, btnLabel, nextLevel];
+        this.overlay.removeAll(true);
+        const w = this.scale.width;
+        const h = this.scale.height;
+        const bg = this.add.rectangle(w / 2, h / 2, w, h, 0x000000, 0.72).setInteractive();
+        const t = this.add.text(w / 2, h * 0.35, title, { fontSize: '30px', fontStyle: 'bold', color: '#ffd166', align: 'center' }).setOrigin(0.5);
+        const d = this.add.text(w / 2, h * 0.48, desc, { fontSize: '15px', color: '#ffffff', align: 'center' }).setOrigin(0.5);
+        const btn = this.add.rectangle(w / 2, h * 0.65, 220, 48, 0xe09f3e).setInteractive();
+        const bt = this.add.text(w / 2, h * 0.65, btnLabel, { fontSize: '17px', fontStyle: 'bold', color: '#1a1612' }).setOrigin(0.5);
+
+        btn.on('pointerdown', () => {
+          this.overlay.setVisible(false);
+          if (nextLevel) {
+            resetGame(nextLevel);
+            this.btnHide.setFillStyle(0x3a5a40, 0.85);
+          } else if (GAME_STATE.isGameOver || GAME_STATE.isVictory) {
+            resetGame(GAME_STATE.isVictory ? 1 : GAME_STATE.currentLevel);
+            this.btnHide.setFillStyle(0x3a5a40, 0.85);
+          } else {
+            GAME_STATE.isPlaying = true;
+          }
+        });
+
+        this.overlay.add([bg, t, d, btn, bt]).setVisible(true);
+      }
+
+      handleResize(gameSize) {
+        const w = gameSize.width;
+        const h = gameSize.height;
+        this.statusText.setPosition(w - 12, 10);
+        this.livesText.setPosition(w - 140, 24);
+        this.btnSettings.setPosition(w - 12, 54);
+        this.clueText.setPosition(w / 2, w < 600 ? h - 28 : 10);
+        this.clueText.setOrigin(0.5, w < 600 ? 1 : 0);
+        this.alertBanner.setPosition(w / 2, 42);
+        this.buildSettingsDropdown();
+        if (this.levelPopup && this.levelPopup.visible) this.showLevelPopup();
+        this.joyBase.setPosition(86, h - 82);
+        if (this.joyPointerId === null) this.joyThumb.setPosition(86, h - 82);
+        this.btnDig.setPosition(w - 66, h - 92);
+        this.btnDigTxt.setPosition(w - 66, h - 92);
+        this.btnHide.setPosition(w - 144, h - 66);
+        this.btnHideTxt.setPosition(w - 144, h - 66);
+        this.btnLight.setPosition(w - 144, h - 134);
+        this.btnLightTxt.setPosition(w - 144, h - 134);
+        this.btnDecoy.setPosition(w - 144, h - 134);
+        this.btnDecoyTxt.setPosition(w - 144, h - 134);
+        this.digPrompt.setPosition(w / 2, h * 0.22);
+        if (this.overlay && this.overlay.visible && this.lastOverlayArgs) {
+          this.showOverlay(...this.lastOverlayArgs);
+        }
+      }
+
+      update() {
+        if (GAME_STATE.isPlaying && this.joyPointerId === null) {
+          let kx = 0, ky = 0;
+          if (this.cursors.A.isDown) kx -= 1;
+          if (this.cursors.D.isDown) kx += 1;
+          if (this.cursors.W.isDown) ky -= 1;
+          if (this.cursors.S.isDown) ky += 1;
+          if (kx !== 0 || ky !== 0) {
+            const len = Math.hypot(kx, ky);
+            GAME_STATE.moveX = kx / len;
+            GAME_STATE.moveY = ky / len;
+          } else if (GAME_STATE.moveX !== 0 || GAME_STATE.moveY !== 0) {
+            GAME_STATE.moveX = 0;
+            GAME_STATE.moveY = 0;
+          }
+          if (this.cursors.E.isDown && GAME_STATE.nearestBone) {
+            GAME_STATE.isDigging = true;
+          } else if (!this.btnDigDown && Phaser.Input.Keyboard.JustUp(this.cursors.E)) {
+            GAME_STATE.isDigging = false;
+          }
+          if (Phaser.Input.Keyboard.JustDown(this.cursors.C)) {
+            GAME_STATE.isHiding = !GAME_STATE.isHiding;
+            this.btnHide.setFillStyle(GAME_STATE.isHiding ? 0x588157 : 0x3a5a40, 0.95);
+          }
+          if (Phaser.Input.Keyboard.JustDown(this.cursors.F) && GAME_STATE.currentLevel === 5) {
+            SoundFX.play('click');
+            GAME_STATE.flashlightOn = !GAME_STATE.flashlightOn;
+          }
+          if (Phaser.Input.Keyboard.JustDown(this.cursors.Q) && GAME_STATE.currentLevel === 6) {
+            if (worldEngine) worldEngine.throwDecoy();
+          }
+        }
+
+        const showLightBtn = GAME_STATE.currentLevel === 5;
+        this.btnLight.setVisible(showLightBtn);
+        this.btnLightTxt.setVisible(showLightBtn);
+        if (showLightBtn) {
+          this.btnLight.setFillStyle(GAME_STATE.flashlightOn ? 0xffd166 : 0x334155, 0.92);
+          this.btnLightTxt.setColor(GAME_STATE.flashlightOn ? '#1a1612' : '#ffffff');
+        }
+
+        const showDecoyBtn = GAME_STATE.currentLevel === 6;
+        this.btnDecoy.setVisible(showDecoyBtn);
+        this.btnDecoyTxt.setVisible(showDecoyBtn);
+        if (showDecoyBtn) {
+          const onCd = GAME_STATE.decoyCooldown > 0;
+          this.btnDecoy.setFillStyle(onCd ? 0x334155 : 0x4cc9f0, 0.92);
+          this.btnDecoyTxt.setText(onCd ? `${Math.ceil(GAME_STATE.decoyCooldown)}s` : 'DECOY');
+          this.btnDecoyTxt.setColor(onCd ? '#ffffff' : '#1a1612');
+        }
+
+        for (let i = 0; i < 5; i++) {
+          const slot = document.getElementById(`bone-slot-${i}`);
+          if (slot) {
+            const bone = GAME_STATE.bones[i];
+            slot.style.display = bone ? 'flex' : 'none';
+            if (bone) slot.classList.toggle('found', bone.found);
+          }
+        }
+
+        const alerts = ['SAFE', 'SUSPICIOUS', 'SPOTTED!'];
+        const colors = ['#80ed99', '#ffd166', '#ef233c'];
+        this.statusText.setText(GAME_STATE.isHiding ? `HIDING (${alerts[GAME_STATE.alertLevel]})` : alerts[GAME_STATE.alertLevel]);
+        this.statusText.setColor(colors[GAME_STATE.alertLevel]);
+        this.zoneText.setText(`LVL ${GAME_STATE.currentLevel}: ${GAME_STATE.currentZone}`);
+
+        if (GAME_STATE.isFreezing) {
+          this.alertBanner.setText('❄ FREEZING! FIND A CAMPFIRE OR CAVE!').setColor('#90e0ef').setVisible(true);
+        } else if (GAME_STATE.isWarming && GAME_STATE.currentLevel === 4) {
+          this.alertBanner.setText('🔥 WARMING UP').setColor('#ff9f1c').setVisible(true);
+        } else if (GAME_STATE.tremorActive) {
+          this.alertBanner.setText('⚠ TREMOR! DIGGING DISRUPTED!').setColor('#ef233c').setVisible(true);
+        } else if (GAME_STATE.tremorWarning) {
+          this.alertBanner.setText('⚠ TREMOR INCOMING...').setColor('#ffd166').setVisible(true);
+        } else if (GAME_STATE.makingSplashNoise) {
+          this.alertBanner.setText('💧 SPLASH NOISE! (HOLD HIDE TO SILENCE)').setColor('#4cc9f0').setVisible(true);
+        } else if (GAME_STATE.currentLevel === 5) {
+          if (GAME_STATE.flashlightOn) {
+            this.alertBanner.setText('🔦 FLASHLIGHT ON (HIGH VISIBILITY TO RAPTORS)').setColor('#ffd166').setVisible(true);
+          } else {
+            this.alertBanner.setText('🌑 FLASHLIGHT OFF (STEALTH MODE)').setColor('#80ed99').setVisible(true);
+          }
+        } else if (GAME_STATE.currentLevel === 6) {
+          if (GAME_STATE.activeDecoy) {
+            this.alertBanner.setText('🎯 ALPHA T-REX LURED TO DECOY!').setColor('#4cc9f0').setVisible(true);
+          } else {
+            this.alertBanner.setText('👑 BOSS: THROW DECOY TO LURE ALPHA T-REX!').setColor('#ffd166').setVisible(true);
+          }
+        } else {
+          this.alertBanner.setVisible(false);
+        }
+
+        if (worldEngine && worldEngine.player) {
+          const px = worldEngine.player.group.position.x;
+          const pz = worldEngine.player.group.position.z;
+          let targetBone = null;
+          let minD = Infinity;
+          GAME_STATE.bones.forEach((b) => {
+            if (!b.found) {
+              const d = Math.hypot(b.x - px, b.z - pz);
+              if (d < minD) { minD = d; targetBone = b; }
+            }
+          });
+          if (targetBone) {
+            const dx = targetBone.x - px;
+            const dz = targetBone.z - pz;
+            const dir = (dz < -5 ? 'N' : (dz > 5 ? 'S' : '')) + (dx > 5 ? 'E' : (dx < -5 ? 'W' : ''));
+            this.clueText.setText(`CLUE: ${targetBone.name} (${dir || 'NEAR'} • ${Math.round(minD)}m)`);
+          } else {
+            this.clueText.setText('CLUE: All bones found!');
+          }
+        }
+
+        const w = this.scale.width;
+        this.livesText.setText('🦖'.repeat(Math.max(0, GAME_STATE.lives)));
+        this.healthBarBg.clear().fillStyle(0x000000, 0.5).fillRoundedRect(w - 132, 32, 120, 12, 4);
+        this.healthBar.clear().fillStyle(0xef233c, 1).fillRoundedRect(w - 132, 32, 1.2 * GAME_STATE.health, 12, 4);
+
+        this.warmthBarBg.clear();
+        this.warmthBar.clear();
+        if (GAME_STATE.currentLevel === 4) {
+          this.warmthBarBg.fillStyle(0x000000, 0.5).fillRoundedRect(w - 132, 46, 120, 6, 3);
+          const wColor = GAME_STATE.warmth > 35 ? 0xff9f1c : 0x4cc9f0;
+          this.warmthBar.fillStyle(wColor, 1).fillRoundedRect(w - 132, 46, 1.2 * GAME_STATE.warmth, 6, 3);
+        }
+
+        if (GAME_STATE.nearestBone) {
+          this.digPrompt.setVisible(true);
+          if (GAME_STATE.isDigging) {
+            const pct = Math.floor(GAME_STATE.digProgress * 100);
+            this.digPrompt.setText(`DIGGING ${GAME_STATE.nearestBone.name}... ${pct}%`);
+          } else {
+            this.digPrompt.setText(`HOLD DIG: ${GAME_STATE.nearestBone.name}`);
+          }
+        } else {
+          this.digPrompt.setVisible(false);
+        }
+
+        if (GAME_STATE.isGameOver && !this.overlay.visible) {
+          this.showOverlay('CAUGHT BY DINOSAURS!', 'You were overwhelmed by the prehistoric predators.', 'TRY AGAIN');
+        } else if (GAME_STATE.isVictory && !this.overlay.visible) {
+          if (GAME_STATE.currentLevel < 6) {
+            const nextLvl = GAME_STATE.currentLevel + 1;
+            this.showOverlay(
+              `LEVEL ${GAME_STATE.currentLevel} COMPLETE!`,
+              `Next: ${LEVEL_CONFIGS[nextLvl].name}`,
+              `START LEVEL ${nextLvl}`,
+              nextLvl
+            );
+          } else {
+            this.showOverlay('APEX PREDATOR DEFEATED!', 'You stole all 3 Golden Apex Fossils and conquered Dino Dig!', 'PLAY AGAIN');
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // BOOTSTRAP ON WINDOW LOAD
+    // =========================================================================
+    window.onload = function () {
+      worldEngine = new WorldEngine();
+      loadGameState();
+
+      new Phaser.Game({
+        type: Phaser.AUTO,
+        parent: 'phaser-container',
+        transparent: true,
+        scale: {
+          mode: Phaser.Scale.RESIZE,
+          autoCenter: Phaser.Scale.CENTER_BOTH
+        },
+        scene: [HudScene]
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        worldEngine.update();
+      }
+      animate();
+    };
+  </script>
+</body>
+</html>
